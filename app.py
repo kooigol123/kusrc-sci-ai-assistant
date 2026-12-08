@@ -4,9 +4,7 @@ from functools import wraps
 from datetime import datetime, timezone, timedelta as _td
 from PyPDF2 import PdfReader
 
-def utc_now() -> datetime:
-    """ส่งคืน naive UTC datetime (ทดแทน datetime.utcnow() ที่ deprecated ใน Python 3.12+)"""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 from urllib.parse import urlencode, urlparse, unquote, urldefrag
 import threading
 import time
@@ -30,6 +28,10 @@ load_dotenv()
 
 _GENAI_CLIENTS = {}
 _GENAI_CLIENT_LOCK = threading.Lock()
+
+def utc_now() -> datetime:
+    """ส่งคืน naive UTC datetime (ทดแทน datetime.utcnow() ที่ deprecated ใน Python 3.12+)"""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 def _get_genai_client(api_key: str):
     """คืนค่า genai.Client แยกตามคีย์แบบ Thread-safe"""
@@ -1691,7 +1693,8 @@ def _perform_retrieval(user_message, history=None):
         cal_clean_text = re.sub(r'สอบถาม|ทดสอบ|ตรวจสอบ', ' ', msg_lower) + " " + " ".join(slang_terms)
         _cal_kw = ("วันสอบ", "ตารางสอบ", "ห้องสอบ", "สอบกลางภาค", "สอบปลายภาค", "สอบไล่", "ขอสอบ",
                    "ปฏิทิน", "เปิดเทอม", "ปิดเทอม", "เปิดภาค", "ปิดภาค",
-                   "ลงทะเบียน", "ถอน", "ดรอป", "add/drop", "add-drop", "เพิ่มวิชา", "เพิ่มรายวิชา", "ลงทะเบียนเพิ่ม", "แอดวิชา", "แอดมือ", "ขอแอด", "กำหนดการ", "เทอม", "ภาคเรียน", "วันสุดท้าย")
+                   "ลงทะเบียน", "ถอน", "ดรอป", "add/drop", "add-drop", "เพิ่มวิชา", "เพิ่มรายวิชา", "ลงทะเบียนเพิ่ม", "แอดวิชา", "แอดมือ", "ขอแอด", "กำหนดการ", "เทอม", "ภาคเรียน", "วันสุดท้าย",
+                   "เปิดเรียน", "ปิดเรียน", "เริ่มเรียน", "วันเปิด", "วันปิด", "เปิดภาคเรียน")
         has_cal_match = any(k in cal_clean_text for k in _cal_kw) or bool(re.search(r'(?<![ก-๙])สอบ(?![ก-๙])', cal_clean_text))
         # ถามว่าเกรดออกเมื่อไหร่: ปฏิทินไม่มีคำว่า "เกรด" มีแต่ "ส่งคะแนนสอบไล่" จึงต้องดันเอกสารปฏิทินเอง
         if is_grade_release_q:
