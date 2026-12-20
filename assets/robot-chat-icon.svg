@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <!-- Clip path for inner screen -->
+    <clipPath id="screen-clip">
+      <rect x="65" y="109" width="110" height="72" rx="22" ry="22"/>
+    </clipPath>
+    <!-- Clip path for outer head -->
+    <clipPath id="head-clip">
+      <rect x="44" y="88" width="152" height="114" rx="44" ry="44"/>
+    </clipPath>
+    <!-- Clip path for antenna ball -->
+    <clipPath id="ball-clip">
+      <circle cx="120" cy="49" r="11"/>
+    </clipPath>
+    <!-- Clip path for antenna base -->
+    <clipPath id="base-clip">
+      <ellipse cx="120" cy="91" rx="18" ry="9"/>
+    </clipPath>
+  </defs>
+
+  <!-- Bottom speech bubble tail under the robot head -->
+  <path d="M120,196 L120,225 L176,204 L168,194 Z" fill="#D4D7D9"/>
+  <!-- Shadow right beneath the right chin curve -->
+  <path d="M120,200 L120,209 L174,196 L160,192 Z" fill="#9EB0C4"/>
+
+  <!-- Antenna stem -->
+  <rect x="115" y="57" width="5" height="26" fill="#0B2042"/>
+  <rect x="120" y="57" width="5" height="26" fill="#06142C"/>
+
+  <!-- Antenna base dome -->
+  <g clip-path="url(#base-clip)">
+    <rect x="100" y="80" width="20" height="14" fill="#37B6FF"/>
+    <rect x="120" y="80" width="20" height="14" fill="#3E82F0"/>
+  </g>
+
+  <!-- Antenna top ball -->
+  <g clip-path="url(#ball-clip)">
+    <rect x="108" y="37" width="12" height="24" fill="#37B6FF"/>
+    <rect x="120" y="37" width="12" height="24" fill="#3E82F0"/>
+  </g>
+
+  <!-- Left ear -->
+  <path d="M46,125 C34,125 27,132 27,144 L27,151 C27,162 34,169 46,169 Z" fill="#37B6FF"/>
+  <!-- Right ear -->
+  <path d="M194,125 C206,125 213,132 213,144 L213,151 C213,162 206,169 194,169 Z" fill="#3E82F0"/>
+
+  <!-- Outer head shell (two-tone vertical split) -->
+  <g clip-path="url(#head-clip)">
+    <rect x="44" y="88" width="76" height="114" fill="#ECEEEF"/>
+    <rect x="120" y="88" width="76" height="114" fill="#D5D8DA"/>
+  </g>
+
+  <!-- Inner dark screen -->
+  <g clip-path="url(#screen-clip)">
+    <rect x="65" y="109" width="110" height="72" fill="#082046"/>
+    <!-- Subtle diagonal glossy reflection streaks -->
+    <polygon points="75,186 142,102 157,102 90,186" fill="#FFFFFF" opacity="0.11"/>
+    <polygon points="99,186 166,102 174,102 107,186" fill="#FFFFFF" opacity="0.06"/>
+    <!-- Faint vertical center shade on screen -->
+    <rect x="120" y="109" width="55" height="72" fill="#000000" opacity="0.08"/>
+  </g>
+
+  <!-- Eyes (bright cyan rounded capsules) -->
+  <rect x="86" y="132" width="15" height="27" rx="7.5" ry="7.5" fill="#34BAFF"/>
+  <rect x="139" y="132" width="15" height="27" rx="7.5" ry="7.5" fill="#34BAFF"/>
+
+  <!-- Floating speech bubble (top-right) -->
+  <g>
+    <ellipse cx="195" cy="54" rx="34" ry="26" fill="#D2D4D6"/>
+    <!-- Small curved tail on bottom-right of speech bubble -->
+    <path d="M215,73 C218,78 221,81 224,82 C217,81 209,79 204,76 Z" fill="#D2D4D6"/>
+    <!-- Three dark navy dots -->
+    <circle cx="179" cy="54" r="5" fill="#0F264A"/>
+    <circle cx="195" cy="54" r="5" fill="#0F264A"/>
+    <circle cx="211" cy="54" r="5" fill="#0F264A"/>
+  </g>
+</svg>
