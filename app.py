@@ -238,8 +238,47 @@ class FAQ(db.Model):
     id         = db.Column(db.Integer, primary_key=True)
     question   = db.Column(db.Text, nullable=False)
     answer     = db.Column(db.Text, nullable=False)
+    category   = db.Column(db.String(100), default="ทั่วไป")
     created_at = db.Column(db.DateTime, default=utc_now)
     updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
+
+# หมวดหมู่ FAQ เริ่มต้นในหน้าจัดการ (admin พิมพ์หมวดใหม่เพิ่มเองได้)
+FAQ_DEFAULT_CATEGORIES = [
+    "นิสิตใหม่และการรายงานตัว",
+    "หอพัก",
+    "ลงทะเบียนและการเรียน",
+    "ค่าเทอมและทุนการศึกษา",
+    "เอกสารและคำร้อง",
+    "ระบบออนไลน์และบัญชี",
+    "ชีวิตในมหาวิทยาลัย",
+    "ทั่วไป",
+]
+FAQ_FALLBACK_CATEGORY = "ทั่วไป"
+
+# เดาหมวดจากคำในคำถาม ใช้กับ FAQ เดิมที่ยังไม่มีหมวด และ FAQ ที่บันทึกโดยไม่เลือกหมวด
+# ลำดับสำคัญ: ตรวจจากบนลงล่าง เจอคำแรกที่ตรงก็ใช้หมวดนั้น (เช่น "ขอผ่อนผันค่าเทอม" ต้องเข้าค่าเทอมก่อนเอกสาร)
+_FAQ_CATEGORY_RULES = [
+    ("หอพัก", ("หอพัก", "หอใน", "กุญแจหอ")),
+    ("ค่าเทอมและทุนการศึกษา", ("ค่าเทอม", "ทุนการศึกษา", "ทุน", "ค่าธรรมเนียม", "กยศ", "กู้ยืม")),
+    ("เอกสารและคำร้อง", ("ผ่อนผัน", "ทหาร", "ทรานสคริปต์", "transcript", "หนังสือรับรอง", "ใบรับรอง", "คำร้อง", "ขาดสอบ", "ป่วย", "ลาป่วย")),
+    ("นิสิตใหม่และการรายงานตัว", ("ขึ้นทะเบียน", "รายงานตัว", "ปฐมนิเทศ", "สบศ", "รูปถ่าย", "ไฟล์รูป", "สอบวัดระดับ", "นิสิตใหม่")),
+    ("ระบบออนไลน์และบัญชี", ("myku", "pin", "รหัส 6 หลัก", "รหัสผ่าน", "แอป", "ล็อกอิน", "บัญชีผู้ใช้", "nontri")),
+    # ไม่ใช้คำว่า "สอบ" เดี่ยวๆ เพราะไปตรงกับ "ตรวจสอบ"
+    ("ลงทะเบียนและการเรียน", ("ลงทะเบียน", "ถอนรายวิชา", "ดรอป", "เกรด", "หลักสูตร", "รายวิชา", "วิชา", "ตารางสอบ", "สอบกลางภาค", "สอบปลายภาค", "สอบไล่", "จบการศึกษา")),
+    ("ชีวิตในมหาวิทยาลัย", ("ประกัน", "อุบัติเหตุ", "สกูตเตอร์", "อาคาร", "กิจกรรม", "ผู้ช่วยสอน", "ชมรม", "ที่จอดรถ")),
+]
+
+def guess_faq_category(question):
+    q = (question or "").lower()
+    for cat, kws in _FAQ_CATEGORY_RULES:
+        if any(k in q for k in kws):
+            return cat
+    return FAQ_FALLBACK_CATEGORY
+
+def _clean_faq_category(value, question=""):
+    """หมวดที่ admin ส่งมา (ตัดช่องว่าง, ไม่เกิน 100 ตัวอักษร) ถ้าว่างให้เดาจากคำถาม"""
+    cat = re.sub(r"\s+", " ", str(value or "")).strip()[:100]
+    return cat or guess_faq_category(question)
 
 class DiscoveredLink(db.Model):
     """ลิงก์ภายนอกเครือข่าย มก. ที่ตรวจพบจากการ Scrape หน้าเว็บและ FAQ"""
@@ -342,7 +381,7 @@ def migrate_faq_from_excel():
             q = str(row[1]).strip() if row[1] else ""
             a = str(row[2]).strip() if row[2] else ""
             if q and a:
-                db.session.add(FAQ(question=q, answer=a))
+                db.session.add(FAQ(question=q, answer=a, category=guess_faq_category(q)))
                 count += 1
         db.session.commit()
         print(f"[FAQ] Migrated {count} entries from Excel to DB")
@@ -3666,16 +3705,32 @@ def api_faq_list():
     page     = request.args.get("page", 1, type=int)
     per_page = 20
     search   = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip()
     query    = FAQ.query
     if search:
         query = query.filter(FAQ.question.ilike(f"%{search}%") | FAQ.answer.ilike(f"%{search}%"))
+    if category:
+        query = query.filter(FAQ.category == category)
     paginated = query.order_by(FAQ.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
     return jsonify({
-        "items": [{"id": f.id, "question": f.question, "answer": f.answer} for f in paginated.items],
+        "items": [_faq_to_dict(f) for f in paginated.items],
         "total": paginated.total,
         "pages": paginated.pages,
         "current": page,
+        "categories": _faq_category_summary(),
     })
+
+def _faq_to_dict(f):
+    return {"id": f.id, "question": f.question, "answer": f.answer,
+            "category": f.category or FAQ_FALLBACK_CATEGORY}
+
+def _faq_category_summary():
+    """หมวดเริ่มต้น + หมวดที่ admin เพิ่มเอง พร้อมจำนวน FAQ ในแต่ละหมวด (หมวดเริ่มต้นแสดงแม้ยังไม่มี FAQ)"""
+    counts = dict(db.session.query(FAQ.category, db.func.count(FAQ.id)).group_by(FAQ.category).all())
+    if None in counts:
+        counts[FAQ_FALLBACK_CATEGORY] = counts.get(FAQ_FALLBACK_CATEGORY, 0) + counts.pop(None)
+    names = list(FAQ_DEFAULT_CATEGORIES) + sorted(c for c in counts if c and c not in FAQ_DEFAULT_CATEGORIES)
+    return [{"name": n, "count": counts.get(n, 0), "custom": n not in FAQ_DEFAULT_CATEGORIES} for n in names]
 
 @app.route("/api/admin/faq", methods=["POST"])
 @admin_required
@@ -3685,11 +3740,11 @@ def api_faq_create():
     a = (data.get("answer") or "").strip()
     if not q or not a:
         return jsonify({"error": "กรุณาใส่คำถามและคำตอบ"}), 400
-    faq = FAQ(question=q, answer=a)
+    faq = FAQ(question=q, answer=a, category=_clean_faq_category(data.get("category"), q))
     db.session.add(faq)
     db.session.commit()
     load_faq_from_db()
-    return jsonify({"id": faq.id, "question": faq.question, "answer": faq.answer}), 201
+    return jsonify(_faq_to_dict(faq)), 201
 
 @app.route("/api/admin/faq/<int:faq_id>", methods=["PUT"])
 @admin_required
@@ -3702,10 +3757,12 @@ def api_faq_update(faq_id):
         return jsonify({"error": "กรุณาใส่คำถามและคำตอบ"}), 400
     faq.question = q
     faq.answer   = a
+    if "category" in data:
+        faq.category = _clean_faq_category(data.get("category"), q)
     faq.updated_at = utc_now()
     db.session.commit()
     load_faq_from_db()
-    return jsonify({"id": faq.id, "question": faq.question, "answer": faq.answer})
+    return jsonify(_faq_to_dict(faq))
 
 @app.route("/api/admin/faq/<int:faq_id>", methods=["DELETE"])
 @admin_required
@@ -4334,6 +4391,27 @@ def initialize_app():
                     conn.commit()
         except Exception as e:
             print(f"[Migration] discovered_links columns Error: {e}")
+
+        # FAQ: คอลัมน์หมวดหมู่ (category) + จัดหมวดให้ FAQ เดิมที่ยังไม่มีหมวด
+        try:
+            from sqlalchemy import text, inspect
+            inspector = inspect(db.engine)
+            if 'faq' in inspector.get_table_names():
+                faq_columns = [col['name'] for col in inspector.get_columns('faq')]
+                if "category" not in faq_columns:
+                    with db.engine.connect() as conn:
+                        conn.execute(text("ALTER TABLE faq ADD COLUMN category VARCHAR(100)"))
+                        conn.commit()
+                    print("[Migration] Added column: category to faq")
+                uncategorized = FAQ.query.filter((FAQ.category == None) | (FAQ.category == "")).all()  # noqa: E711
+                for f in uncategorized:
+                    f.category = guess_faq_category(f.question)
+                if uncategorized:
+                    db.session.commit()
+                    print(f"[Migration] Categorized {len(uncategorized)} FAQ entries")
+        except Exception as e:
+            db.session.rollback()
+            print(f"[Migration] faq category Error: {e}")
 
         print(f"[PDF] Found {len(ALL_PDFS)} files")
         count = ScrapedPage.query.count()
