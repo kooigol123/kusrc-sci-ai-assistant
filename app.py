@@ -16,11 +16,11 @@ from collections import Counter
 from bs4 import BeautifulSoup
 import backend.open_courses as open_courses
 from backend.config import GEMINI_API_KEY, GEMINI_API_KEY2, GEMINI_API_KEY3
-from backend.models import ChatLog, DiscoveredLink, FAQ, LineUser, ScrapedPage, ScrapeLog, db
+from backend.models import ChatLog, DiscoveredLink, FAQ, ScrapedPage, ScrapeLog, db
 from backend.services.auth_guard import admin_required
 from backend.services.documents import ALL_PDFS, CURRICULUM_PDF_DIR, PDF_LIST_STR
 from backend.services.settings import (
-    _STATS_CACHE, _STATS_CACHE_TTL, get_setting, invalidate_stats_cache, set_setting,
+    _STATS_CACHE, _STATS_CACHE_TTL, get_setting, invalidate_stats_cache,
 )
 from backend.utils import _get_thai_date_str, to_thai_time, utc_now
 
@@ -2715,8 +2715,11 @@ def ask_gemini(user_message, history=None, return_debug=False):
 from backend.routes.admin import admin_bp
 from backend.routes.auth import auth_bp
 from backend.routes.chat import chat_bp
+from backend.routes.chatlogs import chatlogs_bp
 from backend.routes.documents import documents_bp
 from backend.routes.health import hello
+from backend.routes.settings import settings_bp
+from backend.routes.users import users_bp
 
 # chat.py เรียก ask_gemini ผ่านตรงนี้ เพราะถ้า import จาก app.py จะวนกลับมาหากัน
 app.extensions["ask_gemini"] = ask_gemini
@@ -2726,6 +2729,9 @@ app.register_blueprint(admin_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(chat_bp)
 app.register_blueprint(documents_bp)
+app.register_blueprint(chatlogs_bp)
+app.register_blueprint(settings_bp)
+app.register_blueprint(users_bp)
 # @app.route("/ping")
 # def ping():
 #     return "pong show", 200
@@ -2975,29 +2981,9 @@ def api_faq_delete(faq_id):
     load_faq_from_db()
     return jsonify({"ok": True})
 
-@app.route("/api/admin/settings/guest_mode", methods=["POST"])
-@admin_required
-def api_toggle_guest_mode():
-    data = request.get_json(silent=True) or {}
-    enabled = bool(data.get("enabled", False))
-    set_setting("guest_mode", "true" if enabled else "false")
-    return jsonify({
-        "success": True,
-        "enabled": enabled,
-        "message": "เปิดโหมดทดลองใช้งานแล้ว" if enabled else "ปิดโหมดทดลองใช้งานแล้ว"
-    })
 
-@app.route("/api/admin/settings/faq_mode", methods=["POST"])
-@admin_required
-def api_toggle_faq_mode():
-    data = request.get_json(silent=True) or {}
-    enabled = bool(data.get("enabled", True))
-    set_setting("faq_enabled", "true" if enabled else "false")
-    return jsonify({
-        "success": True,
-        "enabled": enabled,
-        "message": "เปิดใช้งานคลังข้อมูล FAQ ในระบบ AI แล้ว" if enabled else "ปิดการใช้งานคลังข้อมูล FAQ ชั่วคราวแล้ว"
-    })
+
+
 
 @app.route("/admin/scrape", methods=["POST"])
 @admin_required
