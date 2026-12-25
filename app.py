@@ -1,9 +1,7 @@
-from flask import Flask, render_template, request, jsonify, send_from_directory, redirect, url_for, session as flask_session, Response
-from flask_sqlalchemy import SQLAlchemy
-from functools import wraps
-from datetime import datetime, timezone, timedelta as _td
+from flask import Flask, render_template, request, jsonify, session as flask_session, Response
+from datetime import datetime, timedelta as _td
 from PyPDF2 import PdfReader
-from urllib.parse import urlencode, urlparse, unquote, urldefrag
+from urllib.parse import urlparse, unquote, urldefrag
 import threading
 import time
 import os
@@ -17,6 +15,14 @@ import math
 from collections import Counter
 from bs4 import BeautifulSoup
 import backend.open_courses as open_courses
+from backend.config import GEMINI_API_KEY, GEMINI_API_KEY2, GEMINI_API_KEY3
+from backend.models import ChatLog, DiscoveredLink, FAQ, LineUser, ScrapedPage, ScrapeLog, db
+from backend.services.auth_guard import admin_required
+from backend.services.documents import ALL_PDFS, CURRICULUM_PDF_DIR, PDF_LIST_STR
+from backend.services.settings import (
+    _STATS_CACHE, _STATS_CACHE_TTL, get_setting, invalidate_stats_cache, set_setting,
+)
+from backend.utils import _get_thai_date_str, to_thai_time, utc_now
 
 from google import genai
 from google.genai import types
@@ -26,10 +32,6 @@ load_dotenv()
 
 _GENAI_CLIENTS = {}
 _GENAI_CLIENT_LOCK = threading.Lock()
-
-def utc_now() -> datetime:
-    """ส่งคืน naive UTC datetime (ทดแทน datetime.utcnow() ที่ deprecated ใน Python 3.12+)"""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 def _get_genai_client(api_key: str):
     """คืนค่า genai.Client แยกตามคีย์แบบ Thread-safe"""
@@ -87,15 +89,11 @@ app.config["TEMPLATES_AUTO_RELOAD"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"]   = bool(os.getenv("RENDER") or os.getenv("DYNO"))
-db = SQLAlchemy(app)
+db.init_app(app)
 
 if os.getenv("RENDER") or os.getenv("DYNO"):
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
-
-def _get_thai_date_str() -> str:
-    """ส่งคืนวันที่ไทยปัจจุบัน YYYY-MM-DD (UTC+7) สำหรับรีเซ็ตโควตา Guest รายวัน"""
-    return (utc_now() + _td(hours=7)).strftime("%Y-%m-%d")
 
 def _get_or_create_csrf_token() -> str:
     """สร้างหรือคืนค่า CSRF Token ประจำ Session สำหรับฝั่ง Admin"""
@@ -134,109 +132,8 @@ def _verify_admin_csrf():
             return jsonify({"error": "CSRF token ไม่ถูกต้องหรือหมดอายุ กรุณารีเฟรชหน้า Dashboard"}), 403
     return None
 
-# Admin credentials (ตั้งผ่าน env เท่านั้น — ไม่มี default เพื่อกันรหัสหลุดใน repo สาธารณะ)
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
-
-# Gemini API Keys & Smart Cooldown Manager
-GEMINI_API_KEY  = os.getenv("GEMINI_API_KEY")
-GEMINI_API_KEY2 = os.getenv("GEMINI_API_KEY2")
-GEMINI_API_KEY3 = os.getenv("GEMINI_API_KEY3")
-
 # เก็บเวลา cooldown ของแต่ละ API Key เมื่อติด 429 RateLimit/Quota (key: float_timestamp_until)
 _KEY_COOLDOWNS = {}
-
-# LINE Login
-LINE_CLIENT_ID     = os.getenv("LINE_CLIENT_ID") or os.getenv("LINE_CHANNEL_ID")
-LINE_CLIENT_SECRET = os.getenv("LINE_CLIENT_SECRET") or os.getenv("LINE_CHANNEL_SECRET")
-LINE_REDIRECT_URI  = os.getenv("LINE_REDIRECT_URI")
-
-# ──────────────────────────────────────────
-# Decorators (ต้องนิยามก่อน routes ทุกตัว)
-# ──────────────────────────────────────────
-def login_required(f):
-    """บังคับ login ด้วย LINE หรือเข้าด้วยโหมด Guest ก่อนเข้าใช้งาน"""
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        is_api = request.is_json or request.path.startswith("/api/") or request.path == "/chat"
-        if flask_session.get("is_guest"):
-            if get_setting("guest_mode", "true") == "true":
-                if not flask_session.get("line_picture"):
-                    flask_session["line_picture"] = "/static/img/guest_avatar.png"
-                return f(*args, **kwargs)
-            else:
-                flask_session.clear()
-                if is_api:
-                    return jsonify({"error": "Unauthorized", "redirect": url_for("login_page")}), 401
-                return redirect(url_for("login_page"))
-        if not flask_session.get("line_user_id"):
-            if is_api:
-                return jsonify({"error": "Unauthorized", "redirect": url_for("login_page")}), 401
-            return redirect(url_for("login_page"))
-        return f(*args, **kwargs)
-    return decorated
-
-def admin_required(f):
-    """บังคับ login admin ก่อนเข้า admin panel"""
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if not flask_session.get("admin_logged_in"):
-            if request.path.startswith("/api/"):
-                return jsonify({"error": "Unauthorized"}), 401
-            return redirect(url_for("admin_login"))
-        return f(*args, **kwargs)
-    return decorated
-
-# ──────────────────────────────────────────
-# DB Models
-# ──────────────────────────────────────────
-class ScrapedPage(db.Model):
-    __tablename__ = "scraped_pages"
-    id           = db.Column(db.Integer, primary_key=True)
-    url          = db.Column(db.String(500), unique=True, nullable=False)
-    category     = db.Column(db.String(100))
-    content      = db.Column(db.Text, nullable=False)
-    last_scraped = db.Column(db.DateTime, default=utc_now)
-
-class ScrapeLog(db.Model):
-    __tablename__ = "scrape_logs"
-    id          = db.Column(db.Integer, primary_key=True)
-    started_at  = db.Column(db.DateTime, default=utc_now)
-    finished_at = db.Column(db.DateTime, nullable=True)
-    pages       = db.Column(db.Integer, default=0)
-    status      = db.Column(db.String(50), default="running")
-    trigger     = db.Column(db.String(50), default="auto")
-
-class ChatLog(db.Model):
-    __tablename__ = "chat_log"
-    id           = db.Column(db.Integer, primary_key=True)
-    user_id      = db.Column(db.Integer, nullable=True)
-    user_message = db.Column(db.Text, nullable=False)
-    bot_answer   = db.Column(db.Text, nullable=False)
-    timestamp    = db.Column(db.DateTime, default=utc_now, index=True)
-    session_id   = db.Column(db.String(100), nullable=True)
-    feedback     = db.Column(db.Integer, nullable=True)
-    is_guest     = db.Column(db.Boolean, default=False, index=True)
-    debug_info   = db.Column(db.Text, nullable=True)
-
-class LineUser(db.Model):
-    __tablename__ = "line_users"
-    id            = db.Column(db.Integer, primary_key=True)
-    line_user_id  = db.Column(db.String(100), unique=True, nullable=False)
-    display_name  = db.Column(db.String(100))
-    picture_url   = db.Column(db.String(300))
-    first_login   = db.Column(db.DateTime, default=utc_now)
-    last_login    = db.Column(db.DateTime, default=utc_now)
-    login_count   = db.Column(db.Integer, default=1)
-
-class FAQ(db.Model):
-    __tablename__ = "faq"
-    id         = db.Column(db.Integer, primary_key=True)
-    question   = db.Column(db.Text, nullable=False)
-    answer     = db.Column(db.Text, nullable=False)
-    category   = db.Column(db.String(100), default="ทั่วไป")
-    created_at = db.Column(db.DateTime, default=utc_now)
-    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
 # หมวดหมู่ FAQ เริ่มต้นในหน้าจัดการ (admin พิมพ์หมวดใหม่เพิ่มเองได้)
 FAQ_DEFAULT_CATEGORIES = [
@@ -276,38 +173,8 @@ def _clean_faq_category(value, question=""):
     cat = re.sub(r"\s+", " ", str(value or "")).strip()[:100]
     return cat or guess_faq_category(question)
 
-class DiscoveredLink(db.Model):
-    """ลิงก์ภายนอกเครือข่าย มก. ที่ตรวจพบจากการ Scrape หน้าเว็บและ FAQ"""
-    __tablename__ = "discovered_links"
-    id               = db.Column(db.Integer, primary_key=True)
-    url              = db.Column(db.String(500), unique=True, nullable=False, index=True)
-    title            = db.Column(db.String(255), nullable=True)
-    source_page      = db.Column(db.String(500), nullable=True)
-    category         = db.Column(db.String(100), default="ku-network")
-    link_type        = db.Column(db.String(50), default="website")
-    is_system_mapped = db.Column(db.Boolean, default=False)
-    is_ignored       = db.Column(db.Boolean, default=False)
-    mapped_at        = db.Column(db.DateTime, nullable=True)
-    created_at       = db.Column(db.DateTime, default=utc_now)
-    last_seen        = db.Column(db.DateTime, default=utc_now)
-
-class SystemSetting(db.Model):
-    """การตั้งค่าระบบ เช่น เปิด/ปิดโหมดทดลองใช้งาน"""
-    __tablename__ = "system_settings"
-    key   = db.Column(db.String(100), primary_key=True)
-    value = db.Column(db.String(255), nullable=False)
-
 # ── In-Memory Caches ──────────────────────
-_SETTINGS_CACHE = {}
 _IGNORED_URLS_CACHE = None
-_STATS_CACHE = {"data": None, "ts": 0}
-_STATS_CACHE_TTL = 15  # seconds
-_TOP_QUESTIONS_CACHE = {"data": None, "ts": 0}
-_DOCUMENTS_CACHE = None
-
-def invalidate_stats_cache():
-    global _STATS_CACHE
-    _STATS_CACHE = {"data": None, "ts": 0}
 
 def invalidate_links_cache():
     global _IGNORED_URLS_CACHE
@@ -323,36 +190,6 @@ def get_ignored_urls():
     except Exception:
         _IGNORED_URLS_CACHE = set()
     return _IGNORED_URLS_CACHE
-
-def get_setting(key, default="false"):
-    global _SETTINGS_CACHE
-    if key in _SETTINGS_CACHE:
-        return _SETTINGS_CACHE[key]
-    try:
-        s = SystemSetting.query.filter_by(key=key).first()
-        val = s.value if s else default
-        _SETTINGS_CACHE[key] = val
-        return val
-    except Exception:
-        return default
-
-def set_setting(key, value):
-    global _SETTINGS_CACHE
-    try:
-        s = SystemSetting.query.filter_by(key=key).first()
-        if not s:
-            s = SystemSetting(key=key, value=str(value))
-            db.session.add(s)
-        else:
-            s.value = str(value)
-        db.session.commit()
-        _SETTINGS_CACHE[key] = str(value)
-        invalidate_stats_cache()
-        return True
-    except Exception as e:
-        db.session.rollback()
-        print(f"[Setting Error] {e}")
-        return False
 
 # ──────────────────────────────────────────
 # In-memory context
@@ -1074,55 +911,8 @@ def start_scheduler():
     print("[Scheduler] Auto-scrape scheduled at 00:00 Thai time (UTC+7) every day")
 
 # ──────────────────────────────────────────
-# PDF helpers
+# PDF helpers (รายการไฟล์อยู่ใน backend/services/documents.py)
 # ──────────────────────────────────────────
-PDF_DIR = os.path.join(os.path.dirname(__file__), "static", "docs", "forms")
-CURRICULUM_PDF_DIR = os.path.join(os.path.dirname(__file__), "static", "docs", "curriculum", "pdf")
-
-_CURRICULUM_PDF_TITLES = {
-    "AppliedChemistry_65.pdf": "เล่มหลักสูตร วิทยาศาสตร์และเทคโนโลยีเคมีประยุกต์ (2565)",
-    "ComputerScience_65.pdf": "เล่มหลักสูตร วิทยาการคอมพิวเตอร์ (2565)",
-    "DataAnalytics_Actuarial_65.pdf": "เล่มหลักสูตร วิทยาการวิเคราะห์ข้อมูลและคณิตศาสตร์ประกันภัย (2565)",
-    "DigitalTechnology_66.pdf": "เล่มหลักสูตร วิทยาการและเทคโนโลยีดิจิทัล (2566)",
-    "EnvironmentalScience_65.pdf": "เล่มหลักสูตร วิทยาศาสตร์และเทคโนโลยีสิ่งแวดล้อม (2565)",
-    "GeneralEducation_67.pdf": "เล่มหลักสูตร หมวดวิชาศึกษาทั่วไป มก. (2567)",
-    "Physics_66.pdf": "เล่มหลักสูตร ฟิสิกส์ (2566)",
-}
-
-def _list_downloadable_pdfs():
-    """คืนค่ารายการ (dir_path, filename, title, category) โดยเรียงแบบฟอร์มก่อนเพื่อคง doc_id เดิม"""
-    items = []
-    if os.path.exists(PDF_DIR):
-        for fn in sorted(os.listdir(PDF_DIR)):
-            if fn.endswith(".pdf"):
-                clean_title = re.sub(r'\.pdf$', '', fn, flags=re.I)
-                clean_title = re.sub(r'[-_]?(?:revised|revision)', '', clean_title, flags=re.I).strip()
-                items.append((PDF_DIR, fn, clean_title, get_pdf_category(fn)))
-    if os.path.exists(CURRICULUM_PDF_DIR):
-        for fn in sorted(os.listdir(CURRICULUM_PDF_DIR)):
-            if fn.endswith(".pdf"):
-                fallback_title = re.sub(r'\.pdf$', '', fn, flags=re.I).replace("_", " ").strip()
-                items.append((CURRICULUM_PDF_DIR, fn, _CURRICULUM_PDF_TITLES.get(fn, fallback_title), "เล่มหลักสูตร"))
-    return items
-
-def get_pdf_category(fn):
-    cats = {
-        "ทั่วไป":     ["คำร้องทั่วไป","ขอลาพักการศึกษา","ขอรักษาสถานภาพ","ขอคืนสภาพนิสิต","ใบลา","คำสั่งแต่งตั้ง"],
-        "ลงทะเบียน":  ["ขอลงทะเบียน","ขอกลับเข้าศึกษา","KU","ลงทะเบียน","Admission"],
-        "การเงิน":    ["ขอผ่อนผัน","ขอลาออก","ขอคืน","Refund","Insurance","tuition"],
-        "สอบ":        ["ขอสอบชดใช้","แนวปฏิบัติ","make-up","exam"],
-        "เอกสาร":     ["รับรอง","Certificate","รายวิชา"],
-        "แบบฟอร์ม":   ["format","Form"],
-    }
-    for cat, kws in cats.items():
-        for kw in kws:
-            if kw.lower() in fn.lower():
-                return cat
-    return "เอกสารอื่นๆ"
-
-ALL_PDFS     = sorted([f for f in os.listdir(PDF_DIR) if f.endswith(".pdf")]) if os.path.exists(PDF_DIR) else []
-PDF_LIST_STR = "\n".join(f"- {f}" for f in ALL_PDFS)
-
 # ชื่อไฟล์ txt ของเล่มหลักสูตร → สาขา (ใช้ key เดียวกับ _MAJOR_MAP ใน _perform_retrieval)
 _CURRICULUM_TXT_MAJOR = {
     "AppliedChemistry_65.txt": "chem",
@@ -2920,477 +2710,25 @@ def ask_gemini(user_message, history=None, return_debug=False):
     return bot_text, good_files, good_links
 
 # ──────────────────────────────────────────
-# Routes — Public (ไม่ต้อง login)
+# Routes ที่แยกไปอยู่ใน backend/routes แล้ว
 # ──────────────────────────────────────────
-from backend.routes.hello import hello
+from backend.routes.admin import admin_bp
+from backend.routes.auth import auth_bp
+from backend.routes.chat import chat_bp
+from backend.routes.documents import documents_bp
+from backend.routes.health import hello
+
+# chat.py เรียก ask_gemini ผ่านตรงนี้ เพราะถ้า import จาก app.py จะวนกลับมาหากัน
+app.extensions["ask_gemini"] = ask_gemini
 
 app.register_blueprint(hello)
+app.register_blueprint(admin_bp)
+app.register_blueprint(auth_bp)
+app.register_blueprint(chat_bp)
+app.register_blueprint(documents_bp)
 # @app.route("/ping")
 # def ping():
 #     return "pong show", 200
-
-from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
-
-_OAUTH_STATE_MAX_AGE = 600  # อายุ OAuth state สูงสุด 10 นาที
-_USED_OAUTH_STATES = {}     # ป้องกัน Replay Attack เมื่อสลับเบราว์เซอร์บนมือถือ
-
-def _generate_oauth_state():
-    """สร้าง OAuth state ที่ลงลายเซ็น HMAC เพื่อให้ตรวจสอบได้แม้ iOS/Android สลับเบราว์เซอร์ตอน Callback"""
-    s = URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="line-oauth-state")
-    state = s.dumps({"n": secrets.token_hex(8)})
-    flask_session["oauth_state"] = state
-    return state
-
-def _verify_oauth_state(state, saved_state):
-    """ตรวจสอบ OAuth state ทั้งจาก Session Cookie และลายเซ็น HMAC พร้อมป้องกันการใช้ซ้ำ"""
-    if not state:
-        return False
-    now = time.time()
-    expired_keys = [k for k, ts in _USED_OAUTH_STATES.items() if now - ts > _OAUTH_STATE_MAX_AGE]
-    for k in expired_keys:
-        _USED_OAUTH_STATES.pop(k, None)
-    if state in _USED_OAUTH_STATES:
-        return False
-    if saved_state and hmac.compare_digest(state, saved_state):
-        _USED_OAUTH_STATES[state] = now
-        return True
-    try:
-        s = URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="line-oauth-state")
-        s.loads(state, max_age=_OAUTH_STATE_MAX_AGE)
-        _USED_OAUTH_STATES[state] = now
-        return True
-    except (BadSignature, SignatureExpired):
-        return False
-
-@app.route("/login")
-def login_page():
-    # ถ้าล็อกอินด้วย LINE ตัวจริงแล้ว ให้ redirect ไปหน้าแชท
-    if flask_session.get("line_user_id") and not flask_session.get("is_guest"):
-        return redirect(url_for("index"))
-    guest_mode = (get_setting("guest_mode", "true") == "true")
-
-    # สร้าง Direct Universal Link สำหรับเปิดแอป LINE ในเครื่องอัตโนมัติบนมือถือ
-    line_auth_url = None
-    if LINE_CLIENT_ID:
-        state = _generate_oauth_state()
-        params = {
-            "response_type": "code",
-            "client_id":     LINE_CLIENT_ID,
-            "redirect_uri":  LINE_REDIRECT_URI,
-            "scope":         "profile openid",
-            "state":         state,
-            "bot_prompt":    "normal"
-        }
-        line_auth_url = "https://access.line.me/oauth2/v2.1/authorize?" + urlencode(params)
-
-    return render_template("login.html", guest_mode_enabled=guest_mode, line_auth_url=line_auth_url)
-
-@app.route("/auth/guest")
-def guest_login():
-    if get_setting("guest_mode", "true") != "true":
-        return redirect(url_for("login_page"))
-    today_th = _get_thai_date_str()
-    existing_id = str(flask_session.get("line_user_id", ""))
-    if flask_session.get("is_guest") and existing_id.startswith("guest_"):
-        if flask_session.get("guest_quota_date") != today_th:
-            flask_session["guest_question_count"] = 0
-            flask_session["guest_quota_date"] = today_th
-        else:
-            flask_session.setdefault("guest_question_count", 0)
-        flask_session.permanent = True
-        return redirect(url_for("index"))
-    guest_id = f"guest_{secrets.token_hex(6)}"
-    flask_session.permanent = True
-    flask_session["is_guest"] = True
-    flask_session["guest_question_count"] = 0
-    flask_session["guest_quota_date"] = today_th
-    flask_session["line_user_id"] = guest_id
-    flask_session["line_display_name"] = "ทดลองใช้งาน (Guest)"
-    flask_session["line_picture"] = "/static/img/guest_avatar.png"
-    flask_session["db_user_id"] = None
-    return redirect(url_for("index"))
-
-@app.route("/auth/line")
-def line_login():
-    if not LINE_CLIENT_ID:
-        return redirect(url_for("login_page"))
-    state = _generate_oauth_state()
-    params = {
-        "response_type": "code",
-        "client_id":     LINE_CLIENT_ID,
-        "redirect_uri":  LINE_REDIRECT_URI,
-        "scope":         "profile openid",
-        "state":         state,
-        "bot_prompt":    "normal",
-    }
-    return redirect("https://access.line.me/oauth2/v2.1/authorize?" + urlencode(params))
-
-@app.route("/auth/callback")
-@app.route("/auth/line/callback")
-def line_callback():
-    code  = request.args.get("code")
-    state = request.args.get("state")
-    saved_state = flask_session.pop("oauth_state", None)
-    # บังคับตรวจ OAuth state เสมอ ป้องกัน Login CSRF / Session Fixation
-    if not code or not _verify_oauth_state(state, saved_state):
-        return redirect(url_for("login_page"))
-
-    try:
-        token_res = requests.post("https://api.line.me/oauth2/v2.1/token", data={
-            "grant_type":    "authorization_code",
-            "code":          code,
-            "redirect_uri":  LINE_REDIRECT_URI,
-            "client_id":     LINE_CLIENT_ID,
-            "client_secret": LINE_CLIENT_SECRET,
-        }, timeout=10)
-        access_token = token_res.json().get("access_token") if token_res.ok else None
-        if not access_token:
-            return redirect(url_for("login_page"))
-
-        prof_res = requests.get(
-            "https://api.line.me/v2/profile",
-            headers={"Authorization": f"Bearer {access_token}"},
-            timeout=10,
-        )
-        profile = prof_res.json() if prof_res.ok else {}
-    except Exception as e:
-        print(f"[LINE Auth] Callback error: {e}")
-        return redirect(url_for("login_page"))
-
-    line_uid = profile.get("userId")
-    if not line_uid:
-        return redirect(url_for("login_page"))
-
-    user = LineUser.query.filter_by(line_user_id=line_uid).first()
-    if not user:
-        user = LineUser(
-            line_user_id = line_uid,
-            display_name = profile.get("displayName"),
-            picture_url  = profile.get("pictureUrl"),
-            login_count  = 1,
-        )
-        db.session.add(user)
-    else:
-        user.last_login   = utc_now()
-        user.display_name = profile.get("displayName")
-        user.picture_url  = profile.get("pictureUrl")
-        user.login_count  = (user.login_count or 1) + 1
-    db.session.commit()
-
-    flask_session.permanent            = True
-    flask_session["is_guest"]          = False
-    flask_session.pop("guest_question_count", None)
-    flask_session["db_user_id"]        = user.id
-    flask_session["line_user_id"]      = line_uid
-    flask_session["line_display_name"] = profile.get("displayName")
-    flask_session["line_picture"]      = profile.get("pictureUrl")
-    return redirect(url_for("index"))
-
-@app.route("/auth/line/logout")
-def line_logout():
-    flask_session.clear()
-    return redirect("/login")
-
-@app.route("/api/top_questions")
-def api_top_questions():
-    """Top 5 คำถามยอดนิยม — public endpoint (แคชในหน่วยความจำ 5 นาที)"""
-    global _TOP_QUESTIONS_CACHE
-    now_ts = time.time()
-    if _TOP_QUESTIONS_CACHE["data"] and (now_ts - _TOP_QUESTIONS_CACHE["ts"] < 300):
-        return jsonify(_TOP_QUESTIONS_CACHE["data"])
-
-    default_chips = [
-        "มีสาขาอะไรบ้าง",
-        "ค่าเทอมเท่าไหร่",
-        "ขอเอกสารทำยังไง",
-        "การลงทะเบียนเรียน",
-        "มีทุนการศึกษาไหม",
-    ]
-    try:
-        from collections import Counter
-        import re as _re2
-        def normalize_chip(text):
-            text = _re2.sub(r'(ครับ|ค่ะ|คะ|นะ|หน่อย|ได้ไหม|ไหม|บ้าง|เลย|นะครับ|นะคะ)\s*$', '', text.strip().lower()).strip()
-            if _re2.search(r'(สาขา|หลักสูตร|มีสาขา)', text): return 'มีสาขาอะไรบ้าง'
-            if _re2.search(r'(รับสมัคร|สมัครเรียน|tcas)', text): return 'รับสมัครนิสิตใหม่เมื่อไหร่'
-            if _re2.search(r'(ทุน|scholarship)', text): return 'มีทุนการศึกษาไหม'
-            if _re2.search(r'(ค่าเทอม|ค่าเรียน|tuition)', text): return 'ค่าเทอมเท่าไหร่'
-            if _re2.search(r'(ลา|ป่วย|ขาด|leave)', text): return 'ลาป่วยหรือขาดเรียนทำยังไง'
-            if _re2.search(r'(เอกสาร|แบบฟอร์ม|คำร้อง)', text): return 'ขอเอกสารทำยังไง'
-            if _re2.search(r'(อาจารย์|ดร\.|ผศ\.|คณบดี)', text): return 'ข้อมูลอาจารย์และผู้บริหาร'
-            if _re2.search(r'(ลงทะเบียน|เพิ่มวิชา|ถอนวิชา)', text): return 'การลงทะเบียนเรียน'
-            if _re2.search(r'(สอบ|ชดเชย)', text): return 'การสอบและขอสอบชดเชย'
-            # คืนค่า None ถ้าไม่เข้าหมวดหมู่ กันข้อความดิบของผู้ใช้หลุดออก public API
-            return None
-        rows = (ChatLog.query.with_entities(ChatLog.user_message)
-                .filter(ChatLog.is_guest == False)
-                .order_by(ChatLog.id.desc()).limit(500).all())
-        mapped = [c for r in rows if (c := normalize_chip(r.user_message))]
-        top5 = [{"question": q, "count": cnt} for q, cnt in Counter(mapped).most_common(5)]
-        seen = {item["question"] for item in top5}
-        for q in default_chips:
-            if len(top5) >= 5:
-                break
-            if q not in seen:
-                top5.append({"question": q, "count": 0})
-        result = {"questions": top5}
-        _TOP_QUESTIONS_CACHE = {"data": result, "ts": now_ts}
-        return jsonify(result)
-    except Exception:
-        return jsonify({"questions": [{"question": q, "count": 0} for q in default_chips]})
-
-# ── In-Memory Rate Limiter ต่อบัญชีผู้ใช้/เซสชัน (ไม่ใช้ IP เพื่อรองรับ Campus Wi-Fi NAT) ──
-_chat_rate_buckets = {}   # session_key -> [timestamps ภายใน 60 วินาทีล่าสุด]
-_CHAT_RATE_LIMIT = 10     # สูงสุด 10 ข้อความต่อนาทีต่อคน (ป้องกันชนเพดาน Gemini 15 RPM)
-_CHAT_RATE_WINDOW = 60
-_RATE_LIMIT_LOCK = threading.Lock()
-
-def _prune_sliding_window(buckets: dict, key: str, window: int, max_keys: int = 2000) -> list:
-    """คัดกรอง timestamp ในหน้าต่างเวลา และล้างคีย์หมดอายุเพื่อคุมหน่วยความจำ"""
-    now = time.time()
-    if len(buckets) > max_keys:
-        expired = [k for k, ts in list(buckets.items()) if not ts or (now - ts[-1]) >= window]
-        for k in expired:
-            buckets.pop(k, None)
-    return [t for t in buckets.get(key, []) if now - t < window]
-
-def _check_sliding_bucket(buckets: dict, key: str, limit: int, window: int) -> bool:
-    """ตรวจสอบและบันทึกความถี่แบบ Sliding Window ภายใต้ Lock"""
-    with _RATE_LIMIT_LOCK:
-        timestamps = _prune_sliding_window(buckets, key, window)
-        if len(timestamps) >= limit:
-            if timestamps:
-                buckets[key] = timestamps
-            else:
-                buckets.pop(key, None)
-            return False
-        timestamps.append(time.time())
-        buckets[key] = timestamps
-        return True
-
-def _check_chat_rate_limit(session_key: str) -> bool:
-    """ตรวจสอบความถี่การส่งแชทใน RAM (True = ผ่าน, False = ส่งถี่เกินไป)"""
-    return _check_sliding_bucket(_chat_rate_buckets, session_key, _CHAT_RATE_LIMIT, _CHAT_RATE_WINDOW)
-
-# ──────────────────────────────────────────
-# Routes — ต้อง login LINE
-# ──────────────────────────────────────────
-@app.route("/")
-@login_required
-def index():
-    return render_template("chat.html")
-
-@app.route("/chat", methods=["GET", "POST"])
-@login_required
-def chat():
-    if request.method == "GET":
-        return render_template("chat.html")
-    data = request.get_json(silent=True)
-    if not data or "message" not in data:
-        return jsonify({"response": "ขออภัยครับ ข้อมูลไม่ถูกต้อง", "suggested_files": []}), 400
-    if not any([GEMINI_API_KEY, GEMINI_API_KEY2, GEMINI_API_KEY3]):
-        return jsonify({"response": "ขออภัยครับ ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ", "suggested_files": []})
-
-    is_guest = bool(flask_session.get("is_guest"))
-    default_sid = "guest" if is_guest else "anonymous"
-    session_id = data.get("session_id") or request.headers.get("X-Session-Id", default_sid)
-    db_user_id = flask_session.get("db_user_id")
-    if not db_user_id and flask_session.get("line_user_id"):
-        u = LineUser.query.filter_by(line_user_id=flask_session["line_user_id"]).first()
-        if u:
-            db_user_id = u.id
-            flask_session["db_user_id"] = u.id
-
-    # จำกัด 10 ข้อความ/นาที ต่อบัญชีผู้ใช้/เซสชัน ในหน่วยความจำ (ไม่ใช้ IP เพื่อรองรับ Wi-Fi มหาลัย และลด SQL Query ข้าม Supabase)
-    rate_key = f"user_{db_user_id}" if db_user_id else f"guest_{flask_session.get('line_user_id', session_id)}"
-    if not _check_chat_rate_limit(rate_key):
-        return jsonify({"response": "ขออภัยครับ คุณส่งข้อความถี่เกินไป กรุณารอสักครู่แล้วลองใหม่ครับ", "suggested_files": []})
-
-    # ── ตรวจสอบโควตาสำหรับโหมดทดลองใช้งาน (Guest Mode: จำกัด 5 ข้อ/วัน) ──
-    is_guest = bool(flask_session.get("is_guest"))
-    GUEST_MAX_QUESTIONS = 5
-    if is_guest:
-        today_th = _get_thai_date_str()
-        if flask_session.get("guest_quota_date") != today_th:
-            flask_session["guest_question_count"] = 0
-            flask_session["guest_quota_date"] = today_th
-        guest_count = flask_session.get("guest_question_count", 0)
-        if guest_count >= GUEST_MAX_QUESTIONS:
-            return jsonify({
-                "response": "คุณใช้สิทธิ์ทดลองใช้งานครบ 5 คำถามวันนี้แล้วครับ หากต้องการพูดคุยต่อ กรุณาเข้าสู่ระบบผ่าน LINE ได้เลยครับ",
-                "suggested_files": [],
-                "suggested_links": [],
-                "is_guest": True,
-                "guest_count": guest_count,
-                "remaining_quota": 0,
-                "quota_exceeded": True,
-                "login_url": url_for("line_login") if LINE_CLIENT_ID else url_for("login_page")
-            }), 403
-
-    # ── ตรวจสอบความยาวข้อความ ──
-    user_msg = data["message"].strip()
-    if not user_msg:
-        return jsonify({"response": "กรุณาพิมพ์คำถามครับ", "suggested_files": []})
-    if len(user_msg) > 1000:
-        return jsonify({"response": "ขออภัยครับ ข้อความยาวเกินไป กรุณาพิมพ์คำถามให้สั้นลงครับ", "suggested_files": []})
-
-    history = data.get("history", [])
-    if not isinstance(history, list):
-        history = []
-    try:
-        bot_text, files, links, debug_data = ask_gemini(user_msg, history=history, return_debug=True)
-        print(f"[DEBUG] suggested_files={files} | ALL_PDFS_count={len(ALL_PDFS)}")
-
-        # โควต้า Gemini เต็ม: ข้อความ "กรุณารอ" ไม่นับเป็นคำถามของ Guest และไม่บันทึกเป็นคำตอบในประวัติแชต
-        if (debug_data or {}).get("route") == "rate_limited":
-            return jsonify({
-                "response": bot_text,
-                "suggested_files": [],
-                "suggested_links": [],
-                "log_id": None,
-                "is_guest": is_guest,
-                "rate_limited": True,
-            })
-
-        if is_guest:
-            guest_count = flask_session.get("guest_question_count", 0) + 1
-            flask_session["guest_question_count"] = guest_count
-            flask_session["guest_quota_date"] = _get_thai_date_str()
-            remaining_quota = max(0, GUEST_MAX_QUESTIONS - guest_count)
-            quota_max = (guest_count >= GUEST_MAX_QUESTIONS)
-        else:
-            guest_count = 0
-            remaining_quota = None
-            quota_max = False
-
-        log = None
-        try:
-            log = ChatLog(
-                user_message = user_msg,
-                bot_answer   = bot_text,
-                session_id   = session_id,
-                user_id      = db_user_id,
-                is_guest     = is_guest,
-                debug_info   = json.dumps(debug_data, ensure_ascii=False) if debug_data else None,
-            )
-            db.session.add(log)
-            db.session.commit()
-            if log.id:
-                owned_ids = list(flask_session.get("owned_log_ids") or [])
-                if log.id not in owned_ids:
-                    owned_ids.append(log.id)
-                    flask_session["owned_log_ids"] = owned_ids[-50:]
-            invalidate_stats_cache()
-        except Exception as db_err:
-            print(f"[ChatLog] Save error: {db_err}")
-            db.session.rollback()
-
-        return jsonify({
-            "response": bot_text,
-            "suggested_files": files,
-            "suggested_links": links,
-            "log_id": log.id if log else None,
-            "is_guest": is_guest,
-            "guest_count": guest_count,
-            "remaining_quota": remaining_quota,
-            "quota_exceeded": quota_max,
-            "login_url": (url_for("line_login") if LINE_CLIENT_ID else url_for("login_page")) if quota_max else None
-        })
-    except Exception as e:
-        print(f"[Chat Error] {e}")
-        return jsonify({"response": "ขออภัยครับ ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งครับ", "suggested_files": []})
-
-@app.route("/downloads")
-@login_required
-def downloads():
-    docs = []
-    for i, (doc_dir, fn, title, cat) in enumerate(_list_downloadable_pdfs(), 1):
-        fp = os.path.join(doc_dir, fn)
-        size_kb = round(os.path.getsize(fp) / 1024, 1) if os.path.exists(fp) else 0
-        size_str = f"{size_kb} KB" if size_kb < 1024 else f"{round(size_kb / 1024, 2)} MB"
-        docs.append({
-            "id": i,
-            "filename": fn,
-            "title": title,
-            "category": cat,
-            "size_str": size_str,
-        })
-    cats = {}
-    for d in docs:
-        cats.setdefault(d["category"], []).append(d)
-    return render_template("downloads.html", categories=cats, all_docs=docs, total_docs=len(docs))
-
-@app.route("/download/<int:doc_id>")
-@login_required
-def download_file(doc_id):
-    items = _list_downloadable_pdfs()
-    if doc_id < 1 or doc_id > len(items):
-        return "File not found", 404
-    doc_dir, fn, _, _ = items[doc_id - 1]
-    as_attachment = (request.args.get("view") != "1")
-    return send_from_directory(doc_dir, fn, as_attachment=as_attachment)
-
-@app.route("/api/documents/search", methods=["GET", "POST"])
-@login_required
-def api_documents_search():
-    keyword = ""
-    if request.is_json:
-        keyword = (request.get_json(silent=True) or {}).get("keyword", "").strip().lower()
-    else:
-        keyword = request.args.get("q", "").strip().lower()
-
-    docs = []
-    for i, (doc_dir, fn, title, cat) in enumerate(_list_downloadable_pdfs(), 1):
-        if not keyword or keyword in fn.lower() or keyword in cat.lower() or keyword in title.lower():
-            fp = os.path.join(doc_dir, fn)
-            size_kb = round(os.path.getsize(fp) / 1024, 1) if os.path.exists(fp) else 0
-            size_str = f"{size_kb} KB" if size_kb < 1024 else f"{round(size_kb / 1024, 2)} MB"
-            docs.append({
-                "id": i,
-                "filename": fn,
-                "title": title,
-                "category": cat,
-                "size": size_str,
-            })
-    return jsonify(docs)
-
-@app.route("/api/documents")
-@login_required
-def api_documents():
-    global _DOCUMENTS_CACHE
-    if _DOCUMENTS_CACHE is not None:
-        return jsonify(_DOCUMENTS_CACHE)
-    docs = [
-        {"id": i, "name": fn, "title": title, "category": cat}
-        for i, (_, fn, title, cat) in enumerate(_list_downloadable_pdfs(), 1)
-    ]
-    _DOCUMENTS_CACHE = docs
-    return jsonify(docs)
-
-@app.route("/api/feedback", methods=["POST"])
-@login_required
-def save_feedback():
-    data   = request.get_json(silent=True) or {}
-    log_id = data.get("log_id")
-    score  = data.get("score")
-    if not log_id or score not in (1, -1):
-        return jsonify({"error": "invalid"}), 400
-    log = db.session.get(ChatLog, log_id)
-    if not log:
-        return jsonify({"error": "not found"}), 404
-    is_admin = bool(flask_session.get("admin_logged_in"))
-    current_db_user_id = flask_session.get("db_user_id")
-    owned_ids = flask_session.get("owned_log_ids") or []
-    if not (
-        is_admin
-        or (current_db_user_id is not None and log.user_id == current_db_user_id)
-        or (log.id in owned_ids)
-    ):
-        return jsonify({"error": "forbidden"}), 403
-    log.feedback = score
-    db.session.commit()
-    invalidate_stats_cache()
-    return jsonify({"ok": True})
 
 # ──────────────────────────────────────────
 # Admin Routes
@@ -3445,77 +2783,11 @@ def api_debug_inspect():
         debug_data["is_live_test"] = True
         return jsonify(debug_data)
 
-@app.route("/admin")
-@app.route("/admin/login", methods=["GET"])
-def admin_login():
-    if flask_session.get("admin_logged_in"):
-        return redirect(url_for("dashboard"))
-    return render_template("admin_login.html")
-
 # ── Rate-limit หน้า login (in-memory; Render ใช้ worker เดียว จึงเพียงพอ) ──
-_login_attempts  = {}     # ip -> [timestamps ของครั้งที่ล้มเหลว]
-_LOGIN_MAX_TRIES = 5
-_LOGIN_WINDOW    = 300    # 5 นาที
-
-def _client_ip():
-    # ยึด request.remote_addr เพื่อกันการปลอม X-Forwarded-For (บน Render ใช้ ProxyFix อัปเดตให้แล้ว)
-    return request.remote_addr or "unknown"
-
-def _login_blocked(ip):
-    with _RATE_LIMIT_LOCK:
-        tries = _prune_sliding_window(_login_attempts, ip, _LOGIN_WINDOW)
-        if tries:
-            _login_attempts[ip] = tries
-        else:
-            _login_attempts.pop(ip, None)
-        return len(tries) >= _LOGIN_MAX_TRIES
-
-@app.route("/admin/login", methods=["POST"])
-def admin_auth():
-    ip = _client_ip()
-    if _login_blocked(ip):
-        return render_template("admin_login.html",
-            error="พยายามเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่"), 429
-    if not ADMIN_USERNAME or not ADMIN_PASSWORD:
-        return render_template("admin_login.html",
-            error="ระบบยังไม่ได้ตั้งค่าผู้ดูแล (ตั้ง ADMIN_USERNAME/ADMIN_PASSWORD ใน environment)"), 500
-    username = request.form.get("username", "")
-    password = request.form.get("password", "")
-    ok = (hmac.compare_digest(username.encode("utf-8"), ADMIN_USERNAME.encode("utf-8"))
-          and hmac.compare_digest(password.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8")))
-    if ok:
-        with _RATE_LIMIT_LOCK:
-            _login_attempts.pop(ip, None)   # ล้างประวัติเมื่อล็อกอินสำเร็จ
-        flask_session["admin_logged_in"] = True
-        flask_session["_csrf_token"] = secrets.token_urlsafe(32)
-        flask_session.permanent = False
-        return redirect(url_for("dashboard"))
-    with _RATE_LIMIT_LOCK:
-        _login_attempts.setdefault(ip, []).append(time.time())
-    return render_template("admin_login.html", error="ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
-
-@app.route("/admin/logout")
-def admin_logout():
-    flask_session.pop("admin_logged_in", None)
-    return redirect(url_for("admin_login"))
-
-@app.route("/dashboard")
-@admin_required
-def dashboard():
-    return render_template("dashboard.html")
-
-def to_thai_time(dt):
-    """แปลง UTC datetime เป็นเวลาไทย UTC+7"""
-    if dt is None:
-        return "-"
-    from datetime import timedelta
-    thai = dt + timedelta(hours=7)
-    return thai.strftime("%d/%m/%Y %H:%M")
 
 @app.route("/api/admin/stats")
 @admin_required
 def api_admin_stats():
-    global _STATS_CACHE
     now_ts = time.time()
     if _STATS_CACHE["data"] and (now_ts - _STATS_CACHE["ts"] < _STATS_CACHE_TTL):
         return jsonify(_STATS_CACHE["data"])
@@ -3623,7 +2895,7 @@ def api_admin_stats():
             "guest_mode": (get_setting("guest_mode", "true") == "true"),
             "faq_enabled": (get_setting("faq_enabled", "true") == "true"),
         }
-        _STATS_CACHE = {"data": result, "ts": now_ts}
+        _STATS_CACHE.update(data=result, ts=now_ts)
         return jsonify(result)
     except Exception as e:
         print(f"[Stats Error] {e}")
