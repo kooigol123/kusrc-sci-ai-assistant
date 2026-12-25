@@ -3,8 +3,6 @@ from flask_sqlalchemy import SQLAlchemy
 from functools import wraps
 from datetime import datetime, timezone, timedelta as _td
 from PyPDF2 import PdfReader
-
-
 from urllib.parse import urlencode, urlparse, unquote, urldefrag
 import threading
 import time
@@ -18,7 +16,7 @@ import traceback
 import math
 from collections import Counter
 from bs4 import BeautifulSoup
-import open_courses
+import backend.open_courses as open_courses
 
 from google import genai
 from google.genai import types
@@ -45,14 +43,14 @@ def _get_genai_client(api_key: str):
     return client
 
 try:
-    from scraper import get_kusrc_data, is_spider_trap
+    from backend.scraper import get_kusrc_data, is_spider_trap
 except Exception as e:
     print("SCRAPER ERROR:", traceback.format_exc())
     get_kusrc_data = None
     is_spider_trap = None
 
 try:
-    from prompt import prompt
+    from backend.prompt import prompt
 except Exception as e:
     print("PROMPT ERROR:", traceback.format_exc())
     prompt = None
@@ -60,14 +58,12 @@ except Exception as e:
 # ──────────────────────────────────────────
 # App & DB
 # ──────────────────────────────────────────
-app = Flask(__name__)
+app = Flask(__name__, template_folder="frontend")
 
 _DB_URL = os.getenv("DATABASE_URL")
 if not _DB_URL:
     _BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-    _DEFAULT_DB = os.path.join(_BASE_DIR, 'instance', 'science_assistant.db')
-    if not os.path.exists(_DEFAULT_DB):
-        _DEFAULT_DB = os.path.join(_BASE_DIR, 'science_assistant.db')
+    _DEFAULT_DB = os.path.join(_BASE_DIR, 'database', 'science_assistant.db')
     _DB_URL = f"sqlite:///{_DEFAULT_DB}"
 if _DB_URL.startswith("postgres://"):
     _DB_URL = _DB_URL.replace("postgres://", "postgresql://", 1)
@@ -2926,9 +2922,12 @@ def ask_gemini(user_message, history=None, return_debug=False):
 # ──────────────────────────────────────────
 # Routes — Public (ไม่ต้อง login)
 # ──────────────────────────────────────────
-@app.route("/ping")
-def ping():
-    return "pong", 200
+from backend.routes.hello import hello
+
+app.register_blueprint(hello)
+# @app.route("/ping")
+# def ping():
+#     return "pong show", 200
 
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
@@ -3500,10 +3499,10 @@ def admin_logout():
     flask_session.pop("admin_logged_in", None)
     return redirect(url_for("admin_login"))
 
-@app.route("/Dashboard")
+@app.route("/dashboard")
 @admin_required
 def dashboard():
-    return render_template("Dashboard.html")
+    return render_template("dashboard.html")
 
 def to_thai_time(dt):
     """แปลง UTC datetime เป็นเวลาไทย UTC+7"""
