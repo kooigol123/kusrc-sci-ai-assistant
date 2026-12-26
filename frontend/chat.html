@@ -1703,7 +1703,7 @@
                             <i class="fas fa-chevron-right" style="color: #9ca3af;"></i>
                         </div>
                     </a>
-                    <a href="{{ url_for('downloads') }}" target="_blank" style="text-decoration: none;">
+                    <a href="{{ url_for('documents.downloads') }}" target="_blank" style="text-decoration: none;">
                         <div class="quick-link">
                             <div class="quick-link-icon">
                                 <i class="fas fa-file-download"></i>
@@ -1980,17 +1980,17 @@
             // วินาทีที่ 2.0: นำข้อความขึ้นมาอยู่ข้างหน้าจุด (จุด 3 จุดเด้งคลื่นต่อท้ายประโยคแทน ...)
             typingTimers.push(setTimeout(() => {
                 setStatus('กำลังค้นหาข้อมูลในระบบ');
-            }, 2000));
+            }, 5000));
 
             // วินาทีที่ 4.0: สลับข้อความเป็นกำลังวิเคราะห์
             typingTimers.push(setTimeout(() => {
                 setStatus('กำลังวิเคราะห์ข้อมูล');
-            }, 4000));
+            }, 70000));
 
             // วินาทีที่ 6.0+: สลับข้อความรอน้องวาฬเรียบเรียง
             typingTimers.push(setTimeout(() => {
                 setStatus('ข้อมูลเยอะนิดนึง รอน้องวาฬเรียบเรียงแป๊บนะครับ');
-            }, 6000));
+            }, 10000));
         }
 
         function hideTypingIndicator() {

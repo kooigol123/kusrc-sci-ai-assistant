@@ -35,3 +35,8 @@ Thumbs.db
 # Document & Reports
 Document/
 *.docx
+
+# AI / Extension tooling
+.claude/
+.agent/
+.github/modernize/

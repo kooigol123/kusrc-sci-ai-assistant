@@ -458,7 +458,7 @@
         <span>Science Sriracha</span>
     </div>
     <div class="nav-links">
-        <a href="{{ url_for('chat') }}" class="nav-btn">
+        <a href="{{ url_for('chat.chat') }}" class="nav-btn">
             <i class="fas fa-comments"></i> กลับหน้าแชท
         </a>
         {% if session.get('line_user_id') %}
@@ -467,7 +467,7 @@
                 <i class="fas fa-sign-out-alt"></i> ออกจากระบบ
             </a>
         {% else %}
-            <a href="{{ url_for('login_page') }}" class="nav-btn login-btn">
+            <a href="{{ url_for('auth.login_page') }}" class="nav-btn login-btn">
                 <i class="fas fa-sign-in-alt"></i> เข้าสู่ระบบ
             </a>
         {% endif %}
@@ -524,7 +524,7 @@
                         <a href="/download/{{ doc.id }}?view=1" target="_blank" rel="noopener noreferrer" class="btn-preview" title="เปิดอ่านตัวอย่างในเบราว์เซอร์">
                             <i class="fas fa-eye"></i> ดูตัวอย่าง
                         </a>
-                        <a href="{{ url_for('download_file', doc_id=doc.id) }}" class="btn-download" title="ดาวน์โหลดไฟล์ PDF">
+                        <a href="{{ url_for('documents.download_file', doc_id=doc.id) }}" class="btn-download" title="ดาวน์โหลดไฟล์ PDF">
                             <i class="fas fa-download"></i> ดาวน์โหลด
                         </a>
                     </div>
