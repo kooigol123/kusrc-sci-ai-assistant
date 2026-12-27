@@ -64,6 +64,7 @@ _DB_URL = os.getenv("DATABASE_URL")
 if not _DB_URL:
     _BASE_DIR = os.path.abspath(os.path.dirname(__file__))
     _DEFAULT_DB = os.path.join(_BASE_DIR, 'database', 'science_assistant.db')
+    os.makedirs(os.path.dirname(_DEFAULT_DB), exist_ok=True)  #สร้างโฟลเดอร์เก็บฐานข้อมูลถ้ายังไม่มี
     _DB_URL = f"sqlite:///{_DEFAULT_DB}"
 if _DB_URL.startswith("postgres://"):
     _DB_URL = _DB_URL.replace("postgres://", "postgresql://", 1)
