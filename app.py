@@ -38,9 +38,42 @@ def _get_genai_client(api_key: str):
         with _GENAI_CLIENT_LOCK:
             client = _GENAI_CLIENTS.get(api_key)
             if client is None:
-                client = genai.Client(api_key=api_key)
+                # ตั้ง timeout ต่อครั้ง: ช่วงที่ Gemini คนใช้เยอะ คำตอบอาจค้างนานมาก ถ้าไม่ตั้งไว้ผู้ใช้ต้องรอไปเรื่อยๆ
+                # เกินเวลานี้จะสลับไปใช้โมเดลสำรองแทน (ดู ask_gemini)
+                client = genai.Client(
+                    api_key=api_key,
+                    http_options=types.HttpOptions(timeout=int(GEMINI_TIMEOUT_SECS * 1000)),
+                )
                 _GENAI_CLIENTS[api_key] = client
     return client
+
+
+# Gemini ไม่รับ deadline ต่ำกว่า 10 วินาที (ตอบ 400 INVALID_ARGUMENT)
+GEMINI_TIMEOUT_SECS = max(10.0, float(os.getenv("GEMINI_TIMEOUT_SECS", "20")))
+
+
+def _gemini_primary_model() -> str:
+    return os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+
+
+def _gemini_fallback_models(primary: str) -> list:
+    """โมเดลสำรองเมื่อโมเดลหลักล่ม (503) หรือตอบช้าเกิน timeout
+    ตั้งเองได้ด้วย GEMINI_FALLBACK_MODELS=โมเดล1,โมเดล2 (ตั้งเป็นค่าว่างเพื่อปิด)"""
+    env = os.getenv("GEMINI_FALLBACK_MODELS")
+    cands = env.split(",") if env is not None else ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    return [m for m in dict.fromkeys(c.strip() for c in cands) if m and m != primary]
+
+
+def _is_transient_gemini_error(exc) -> bool:
+    """ข้อผิดพลาดฝั่งเซิร์ฟเวอร์ Gemini ที่ลองโมเดลอื่นแล้วมีโอกาสผ่าน (ไม่ใช่ปัญหาโควตาหรือคำขอผิด)"""
+    code = getattr(exc, "code", None)
+    if isinstance(code, int):          # google.genai.errors.APIError มีรหัส HTTP ให้
+        return code in (408, 500, 502, 503, 504)
+    s = f"{type(exc).__name__} {exc}".lower()   # หมดเวลาฝั่ง client (httpx.ReadTimeout ฯลฯ) หรือข้อความ error ทั่วไป
+    if any(x in s for x in ("400", "401", "403", "404", "invalid_argument", "permission")):
+        return False
+    return any(x in s for x in ("500", "502", "503", "504", "unavailable", "overloaded", "high demand",
+                                "deadline", "timed out", "timeout"))
 
 try:
     from backend.scraper import get_kusrc_data, is_spider_trap
@@ -2356,10 +2389,13 @@ def ask_gemini(user_message, history=None, return_debug=False):
                     messages.append(types.Content(role=h["role"], parts=[types.Part.from_text(text=p_txt.strip()[:2000])]))
     messages.append(types.Content(role="user", parts=[types.Part.from_text(text=user_message)]))
 
-    def _call_gemini(api_key):
+    primary_model = _gemini_primary_model()
+    used_model = primary_model
+
+    def _call_gemini(api_key, model=None):
         client = _get_genai_client(api_key)
         return client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
+            model=model or primary_model,
             contents=messages,
             config=types.GenerateContentConfig(
                 system_instruction=system,
@@ -2412,6 +2448,7 @@ def ask_gemini(user_message, history=None, return_debug=False):
     last_err = None
     only_rate_limits = True
     retried = False
+    transient_seen = False   # เคยเจอ 503/timeout จากโมเดลหลักไหม (ใช้ตัดสินใจลองโมเดลสำรอง)
     attempt_order = list(ready_keys)
     while attempt_order:
         label, key = attempt_order.pop(0)
@@ -2443,6 +2480,7 @@ def ask_gemini(user_message, history=None, return_debug=False):
                 print(f"[Gemini] {label} hit 429/Quota limit. Cooldown set for {delay:.1f}s.")
             else:
                 only_rate_limits = False
+                transient_seen = transient_seen or _is_transient_gemini_error(exc)
                 print(f"[Gemini] {label} failed: {exc}")
 
         # คีย์หมดแล้วและล้มเพราะโควต้าทั้งหมด: ถ้ารอสั้นๆ ก็พอ ให้รอแล้วลองคีย์ที่ใกล้พ้นโทษที่สุดอีก 1 ครั้ง
@@ -2454,6 +2492,23 @@ def ask_gemini(user_message, history=None, return_debug=False):
                 print(f"[Gemini] Waiting {wait:.1f}s then retrying {soonest_label} once.")
                 time.sleep(wait)
                 attempt_order.append((soonest_label, soonest_key))
+
+    # โมเดลหลักล่ม (503 high demand) หรือตอบช้าเกิน timeout: เปลี่ยนคีย์ไม่ช่วยเพราะเป็นปัญหาที่ตัวโมเดล
+    # จึงลองโมเดลสำรองทีละตัวแทนการตอบ "ระบบขัดข้อง" ทันที
+    if raw is None and transient_seen:
+        fb_keys = [item for item in valid_keys if time.time() >= _KEY_COOLDOWNS.get(item[1], 0)]
+        for fb_model in (_gemini_fallback_models(primary_model) if fb_keys else []):
+            label, key = fb_keys[0]
+            print(f"[Gemini] {primary_model} unavailable ({str(last_err)[:80]}). Trying fallback {fb_model} with {label}.")
+            try:
+                raw = _call_gemini(key, fb_model)
+                used_model = fb_model
+                break
+            except Exception as exc:
+                last_err = exc
+                print(f"[Gemini] Fallback {fb_model} failed: {str(exc)[:120]}")
+                if not _is_transient_gemini_error(exc):
+                    break
 
     if raw is None:
         if last_err and only_rate_limits:
@@ -2648,6 +2703,7 @@ def ask_gemini(user_message, history=None, return_debug=False):
             is_all_programs_q=is_all_programs_q,
             is_intercepted=is_intercepted
         )
+        debug_info["model"] = used_model   # โมเดลที่ตอบจริง (อาจเป็นโมเดลสำรอง)
         return bot_text, good_files, good_links, debug_info
 
     return bot_text, good_files, good_links
