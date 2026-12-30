@@ -1,5 +1,6 @@
 """ตารางในฐานข้อมูล (db ยังไม่ผูกกับแอป app.py เป็นคนเรียก db.init_app)"""
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.orm import deferred
 
 from backend.utils import utc_now
 
@@ -73,6 +74,30 @@ class DiscoveredLink(db.Model):
     mapped_at        = db.Column(db.DateTime, nullable=True)
     created_at       = db.Column(db.DateTime, default=utc_now)
     last_seen        = db.Column(db.DateTime, default=utc_now)
+
+
+class KnowledgeFile(db.Model):
+    """ไฟล์ข้อมูลที่แอดมินอัปโหลด (PDF/DOCX/TXT) แปลงเป็น Markdown ให้แชทบอทใช้ค้นหาและตอบ
+    เก็บไฟล์ต้นฉบับไว้ในฐานข้อมูลด้วย เพราะดิสก์ของ Render หายทุกครั้งที่ deploy
+    (file_data เป็น deferred: ไม่ถูกโหลดตอนดึงรายการ จะโหลดเฉพาะตอนแปลงใหม่หรือดาวน์โหลด)"""
+    __tablename__ = "knowledge_files"
+    id           = db.Column(db.Integer, primary_key=True)
+    title        = db.Column(db.String(255), nullable=False)
+    filename     = db.Column(db.String(255), nullable=False)
+    file_type    = db.Column(db.String(10), nullable=False)      # pdf / docx / txt / md
+    file_size    = db.Column(db.Integer, default=0)
+    file_data    = deferred(db.Column(db.LargeBinary, nullable=True))
+    page_count   = db.Column(db.Integer, nullable=True)
+    category     = db.Column(db.String(100), default="ทั่วไป")
+    markdown     = deferred(db.Column(db.Text, nullable=True))
+    md_chars     = db.Column(db.Integer, default=0)
+    md_edited    = db.Column(db.Boolean, default=False)          # แอดมินแก้ Markdown เองหลังแปลง
+    status       = db.Column(db.String(20), default="pending")   # pending / done / failed
+    error        = db.Column(db.Text, nullable=True)
+    is_active    = db.Column(db.Boolean, default=True)           # ให้ AI ใช้ไฟล์นี้ตอบหรือไม่
+    converted_at = db.Column(db.DateTime, nullable=True)
+    created_at   = db.Column(db.DateTime, default=utc_now)
+    updated_at   = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
 
 class SystemSetting(db.Model):

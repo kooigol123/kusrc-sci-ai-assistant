@@ -1497,6 +1497,115 @@ input:checked + .toggle-slider:before {
   flex-shrink: 0 !important;
 }
 
+
+/* ── ไฟล์ข้อมูล AI (Knowledge Files) ── */
+.kf-stats { grid-template-columns: repeat(4, 1fr); margin-bottom: 16px; }
+.kf-desc { font-size: .85rem; color: #6b7280; margin: -8px 0 14px; }
+.kf-drop { border: 2px dashed #94a3b8; border-radius: 10px; background: #f8fafc; padding: 28px 20px; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.kf-drop:hover, .kf-drop.drag { border-color: #1a5f3f; background: #ecfdf5; }
+.kf-drop-icon { width: 48px; height: 48px; border-radius: 50%; background: #ecfdf5; color: #1a5f3f; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin: 0 auto 8px; }
+.kf-drop-text { font-size: .9rem; color: #374151; }
+.kf-hint { font-size: .78rem; color: #9ca3af; margin-top: 10px; }
+.kf-options { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.kf-field { flex: 1; min-width: 220px; }
+.kf-field label { font-size: .85rem; font-weight: 600; color: #374151; display: block; margin-bottom: 4px; }
+.kf-input, .kf-select { width: 100%; padding: 9px 12px; border: 1px solid #e5e7eb; border-radius: 7px; font-size: .9rem; font-family: inherit; outline: none; background: #fff; }
+.kf-select { width: auto; min-width: 160px; }
+.kf-switch-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: .85rem; color: #374151; }
+.toggle-switch.kf-mini { transform: scale(.8); transform-origin: left center; }
+.kf-queue { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.kf-queue-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; font-weight: 600; color: #374151; }
+.kf-link { background: none; border: none; color: #2563eb; font-size: .8rem; cursor: pointer; font-family: inherit; padding: 0; }
+.kf-qitem { display: flex; gap: 12px; align-items: center; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; }
+.kf-qinfo { flex: 1; min-width: 0; }
+.kf-qname { font-weight: 600; font-size: .85rem; color: #1f2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kf-bar { height: 6px; background: #e5e7eb; border-radius: 99px; margin: 6px 0; overflow: hidden; }
+.kf-bar > div { height: 100%; border-radius: 99px; transition: width .2s; }
+.kf-qmsg { font-size: .78rem; }
+.kf-type { width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: .62rem; font-weight: 700; flex-shrink: 0; }
+.kf-type.pdf { background: #fee2e2; color: #b91c1c; }
+.kf-type.docx { background: #dbeafe; color: #1d4ed8; }
+.kf-type.txt { background: #f3f4f6; color: #374151; }
+.kf-type.md { background: #ede9fe; color: #6d28d9; }
+.kf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.kf-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.kf-pill.done { background: #dcfce7; color: #15803d; }
+.kf-pill.failed { background: #fee2e2; color: #b91c1c; }
+.kf-pill.pending { background: #f3f4f6; color: #4b5563; }
+.kf-pill.off { background: #f3f4f6; color: #6b7280; }
+.kf-cat { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: .75rem; font-weight: 600; background: #f3f4f6; color: #374151; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.kf-name { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.kf-title { font-weight: 600; color: #1f2937; word-break: break-word; }
+.kf-fn { font-size: .75rem; color: #9ca3af; word-break: break-all; }
+.kf-sub { font-size: .75rem; color: #9ca3af; }
+.kf-err { font-size: .75rem; color: #b91c1c; margin-top: 3px; }
+.kf-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.kf-btn { padding: 5px 10px; font-size: .78rem; border-radius: 6px; border: none; cursor: pointer; font-family: inherit; font-weight: 600; white-space: nowrap; }
+.kf-btn:disabled { opacity: .6; cursor: wait; }
+.kf-btn.blue { background: #eff6ff; color: #2563eb; }
+.kf-btn.amber { background: #fef3c7; color: #b45309; }
+.kf-btn.red { background: #fee2e2; color: #dc2626; }
+.kf-btn.gray { background: #f3f4f6; color: #374151; }
+.kf-table-wrap { overflow-x: auto; }
+.kf-table-wrap td { vertical-align: middle; }
+.kf-list-mobile { display: none; }
+.kf-item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.kf-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: .78rem; color: #6b7280; }
+.kf-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kf-note { display: flex; gap: 10px; align-items: flex-start; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 8px; padding: 10px 12px; font-size: .82rem; margin-top: 12px; line-height: 1.55; }
+.kf-empty { text-align: center; color: #9ca3af; padding: 20px; }
+.kf-editor-head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.kf-back { background: none; border: none; color: #1a5f3f; font-size: 1.1rem; cursor: pointer; padding: 4px 8px; }
+.kf-editor-meta { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.kf-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.kf-tabs { display: inline-flex; gap: 4px; padding: 4px; background: #f3f4f6; border-radius: 8px; }
+.kf-tab { padding: 6px 14px; border-radius: 6px; border: none; background: none; font-family: inherit; font-size: .82rem; color: #6b7280; cursor: pointer; }
+.kf-tab.active { background: #fff; color: #1a5f3f; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+.kf-info { font-size: .78rem; color: #6b7280; }
+.kf-info.dirty { color: #b45309; }
+.kf-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.kf-split.mode-source, .kf-split.mode-preview { grid-template-columns: 1fr; }
+.kf-split.mode-source .kf-pane-preview, .kf-split.mode-preview .kf-pane-source { display: none; }
+.kf-pane-source, .kf-pane-preview { min-width: 0; }
+.kf-pane-label { font-size: .75rem; font-weight: 600; color: #6b7280; margin-bottom: 6px; }
+.kf-md { width: 100%; height: 480px; background: #0f172a; color: #e2e8f0; border: none; border-radius: 8px; padding: 14px; font-family: Consolas, "Courier New", monospace, sans-serif; font-size: .82rem; line-height: 1.6; resize: vertical; outline: none; }
+.kf-preview { height: 480px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; background: #fff; font-size: .88rem; line-height: 1.65; color: #374151; word-break: break-word; }
+.kf-preview h1 { font-size: 1.25rem; color: #111827; margin: 0 0 10px; }
+.kf-preview h2 { font-size: 1.05rem; color: #1a5f3f; margin: 16px 0 8px; }
+.kf-preview h3, .kf-preview h4, .kf-preview h5, .kf-preview h6 { font-size: .95rem; color: #1f2937; margin: 12px 0 6px; }
+.kf-preview p { margin: 0 0 8px; }
+.kf-preview ul, .kf-preview ol { padding-left: 22px; margin: 4px 0 8px; }
+.kf-preview table { margin: 8px 0 12px; border: 1px solid #e5e7eb; font-size: .82rem; }
+.kf-preview th, .kf-preview td { padding: 6px 10px; border: 1px solid #e5e7eb; }
+.kf-preview code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: .8rem; }
+.kf-preview pre { background: #f3f4f6; padding: 10px; border-radius: 6px; overflow: auto; }
+.kf-preview pre code { background: none; padding: 0; }
+.kf-footer { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.kf-footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.kf-btn-light { background: #f3f4f6; color: #374151; }
+@media (max-width: 900px) {
+  .kf-stats { grid-template-columns: repeat(2, 1fr); }
+  .kf-split.mode-split { grid-template-columns: 1fr; }
+  .kf-split.mode-split .kf-pane-preview { display: none; }
+  .kf-tab[data-mode="split"] { display: none; }
+}
+@media (max-width: 768px) {
+  .kf-table-wrap { display: none; }
+  .kf-list-mobile { display: flex; flex-direction: column; gap: 10px; }
+  .kf-stats .stat-card { padding: 14px; gap: 10px; }
+  .kf-stats .stat-icon { width: 38px; height: 38px; font-size: 1rem; }
+  .kf-stats .stat-value { font-size: 1.3rem; }
+  .kf-select { flex: 1; min-width: 0; }
+  .kf-footer, .kf-footer > div { flex-direction: column; align-items: stretch; }
+  .kf-footer .btn { justify-content: center; width: 100%; }
+  .kf-md, .kf-preview { height: 340px; }
+  .kf-drop { padding: 22px 14px; }
+  .kf-drop-text { display: none; }
+  .kf-field { min-width: 0; flex-basis: 100%; }
+  .kf-editor-meta { flex-direction: column; align-items: stretch; }
+  .kf-editor-head { gap: 8px; }
+  #kfe-status { display: none; }
+}
 </style>
 </head>
 <body>
@@ -1518,6 +1627,9 @@ input:checked + .toggle-slider:before {
   </a>
   <a class="nav-item" onclick="showPage('faq')" href="#">
     <i class="fas fa-question-circle"></i> จัดการ FAQ
+  </a>
+  <a class="nav-item" onclick="showPage('kfiles')" href="#">
+    <i class="fas fa-file-alt"></i> ไฟล์ข้อมูล AI
   </a>
   <a class="nav-item" onclick="showPage('scraper')" href="#">
     <i class="fas fa-sync-alt"></i> ดึงข้อมูลเว็บไซต์
@@ -1787,6 +1899,135 @@ input:checked + .toggle-slider:before {
     </div>
   </div>
 
+  <!-- Knowledge Files Page (ไฟล์ข้อมูล AI: PDF/DOCX/TXT → Markdown ให้แชทบอทใช้ตอบ) -->
+  <div class="page" id="page-kfiles">
+    <div id="kf-main">
+      <div class="stat-grid kf-stats">
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="fas fa-folder-open"></i></div>
+          <div><div class="stat-value" id="kf-stat-total">—</div><div class="stat-label">ไฟล์ทั้งหมด</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="fas fa-robot"></i></div>
+          <div><div class="stat-value" id="kf-stat-active">—</div><div class="stat-label">AI ใช้งานอยู่</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon purple"><i class="fas fa-align-left"></i></div>
+          <div><div class="stat-value" id="kf-stat-chars">—</div><div class="stat-label">ตัวอักษรที่ AI ใช้</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon orange"><i class="fas fa-exclamation-triangle"></i></div>
+          <div><div class="stat-value" id="kf-stat-failed">—</div><div class="stat-label">แปลงไม่สำเร็จ</div></div>
+        </div>
+      </div>
+
+      <!-- Upload -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title"><i class="fas fa-cloud-upload-alt"></i> เพิ่มไฟล์ข้อมูลให้ AI</div>
+        <div class="kf-desc">ระบบจะแปลงไฟล์เป็น Markdown ให้ AI อ่าน แล้วนำไปใช้ค้นหาและตอบคำถามในแชท</div>
+        <div class="kf-drop" id="kf-drop" onclick="document.getElementById('kf-file-input').click()">
+          <div class="kf-drop-icon"><i class="fas fa-arrow-up"></i></div>
+          <div class="kf-drop-text">ลากไฟล์มาวางที่นี่ หรือ</div>
+          <button type="button" class="btn btn-primary" style="margin-top:8px;"><i class="fas fa-folder-open"></i> เลือกไฟล์จากเครื่อง</button>
+          <div class="kf-hint">รองรับ PDF, DOCX, TXT, MD · ไม่เกิน 10 MB ต่อไฟล์ · เลือกได้หลายไฟล์</div>
+        </div>
+        <input type="file" id="kf-file-input" multiple accept=".pdf,.docx,.txt,.md" style="display:none" onchange="kfFilesPicked(this.files); this.value='';">
+        <div class="kf-options">
+          <div class="kf-field">
+            <label for="kf-upload-cat">หมวดของไฟล์</label>
+            <input id="kf-upload-cat" class="kf-input" list="kf-cat-list" maxlength="100" placeholder="เลือกหมวด หรือพิมพ์หมวดใหม่ (เว้นว่าง = ทั่วไป)">
+          </div>
+          <div class="kf-switch-row">
+            <label class="toggle-switch"><input type="checkbox" id="kf-upload-active" checked><span class="toggle-slider"></span></label>
+            <span>ให้ AI ใช้ทันทีเมื่อแปลงเสร็จ</span>
+          </div>
+        </div>
+        <datalist id="kf-cat-list"></datalist>
+        <div class="kf-queue" id="kf-queue"></div>
+      </div>
+
+      <!-- List -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <div class="card-title" style="margin:0"><i class="fas fa-file-alt"></i> <span>ไฟล์ข้อมูลทั้งหมด (<span id="kf-count">0</span> ไฟล์)</span></div>
+        </div>
+        <div class="search-bar" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="kf-search" placeholder="ค้นหาชื่อไฟล์หรือเนื้อหา..." oninput="kfSearchDebounced()" style="flex:1;min-width:200px;">
+          <select id="kf-filter-type" class="kf-select" onchange="loadKnowledgeFiles()">
+            <option value="">ทุกประเภท</option><option value="pdf">PDF</option><option value="docx">DOCX</option><option value="txt">TXT</option><option value="md">MD</option>
+          </select>
+          <select id="kf-filter-status" class="kf-select" onchange="loadKnowledgeFiles()">
+            <option value="">ทุกสถานะ</option><option value="active">AI ใช้งานอยู่</option><option value="inactive">ปิดการใช้กับ AI</option><option value="failed">แปลงไม่สำเร็จ</option>
+          </select>
+        </div>
+        <div class="kf-table-wrap">
+          <table>
+            <thead>
+              <tr><th>ไฟล์</th><th style="width:130px">หมวด</th><th style="width:150px">ขนาด</th><th style="width:130px">สถานะ</th><th style="width:90px">ให้ AI ใช้</th><th style="width:140px">อัปเดตล่าสุด</th><th style="width:210px">จัดการ</th></tr>
+            </thead>
+            <tbody id="kf-table"></tbody>
+          </table>
+        </div>
+        <div class="kf-list-mobile" id="kf-list-mobile"></div>
+        <div class="kf-note" id="kf-failed-note" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Editor -->
+    <div class="card" id="kf-editor" style="display:none">
+      <div class="kf-editor-head">
+        <button type="button" class="kf-back" onclick="kfCloseEditor()" title="กลับไปรายการไฟล์"><i class="fas fa-arrow-left"></i></button>
+        <span id="kfe-type"></span>
+        <div style="flex:1;min-width:0">
+          <div class="kf-title" id="kfe-heading" style="font-size:1.05rem"></div>
+          <div class="kf-fn" id="kfe-sub"></div>
+        </div>
+        <span id="kfe-status"></span>
+      </div>
+      <div class="kf-note" id="kfe-error" style="display:none;margin:0 0 14px"></div>
+      <div class="kf-editor-meta">
+        <div class="kf-field"><label for="kfe-title">ชื่อที่แสดง</label><input id="kfe-title" class="kf-input" maxlength="255" oninput="kfMarkDirty()"></div>
+        <div class="kf-field"><label for="kfe-cat">หมวด</label><input id="kfe-cat" class="kf-input" list="kf-cat-list" maxlength="100" oninput="kfMarkDirty()"></div>
+        <div class="kf-switch-row">
+          <label class="toggle-switch"><input type="checkbox" id="kfe-active" onchange="kfMarkDirty()"><span class="toggle-slider"></span></label>
+          <span>ให้ AI ใช้ไฟล์นี้</span>
+        </div>
+      </div>
+      <div class="kf-toolbar">
+        <div class="kf-tabs">
+          <button type="button" class="kf-tab" data-mode="split" onclick="kfSetMode('split')">แก้ไข + ตัวอย่าง</button>
+          <button type="button" class="kf-tab" data-mode="source" onclick="kfSetMode('source')">Markdown</button>
+          <button type="button" class="kf-tab" data-mode="preview" onclick="kfSetMode('preview')">ตัวอย่าง</button>
+        </div>
+        <span class="kf-info" id="kfe-info"></span>
+      </div>
+      <div class="kf-split mode-split" id="kfe-split">
+        <div class="kf-pane-source">
+          <div class="kf-pane-label">Markdown (ข้อความที่ AI อ่าน)</div>
+          <textarea id="kfe-md" class="kf-md" spellcheck="false" oninput="kfOnMdInput()"></textarea>
+        </div>
+        <div class="kf-pane-preview">
+          <div class="kf-pane-label">ตัวอย่างการแสดงผล</div>
+          <div class="kf-preview" id="kfe-preview"></div>
+        </div>
+      </div>
+      <div class="kf-footer">
+        <div>
+          <button type="button" class="btn kf-btn-light" id="kfe-reconvert" onclick="kfReconvert(kfEditing.id, this)"><i class="fas fa-sync-alt"></i> แปลงใหม่จากไฟล์ต้นฉบับ</button>
+          <button type="button" class="btn kf-btn-light" onclick="kfPickReplace(kfEditing.id)"><i class="fas fa-exchange-alt"></i> แทนที่ไฟล์</button>
+          <button type="button" class="btn kf-btn-light" onclick="kfDownloadMd()"><i class="fas fa-download"></i> ดาวน์โหลด .md</button>
+          <button type="button" class="btn kf-btn-light" onclick="kfDownloadOriginal(kfEditing.id)"><i class="fas fa-file-download"></i> ไฟล์ต้นฉบับ</button>
+        </div>
+        <div>
+          <button type="button" class="btn kf-btn-light" onclick="kfCloseEditor()"><i class="fas fa-times"></i> ยกเลิก</button>
+          <button type="button" class="btn btn-primary" id="kfe-save" onclick="kfSaveEditor()"><i class="fas fa-save"></i> บันทึก</button>
+        </div>
+      </div>
+      <div id="kfe-msg" style="margin-top:10px;font-size:.85rem;"></div>
+    </div>
+    <input type="file" id="kf-replace-input" accept=".pdf,.docx,.txt,.md" style="display:none" onchange="kfReplacePicked(this.files[0]); this.value='';">
+  </div>
+
   <!-- Scraper Page -->
   <div class="page" id="page-scraper">
     <div class="card" style="margin-bottom:16px;">
@@ -2046,6 +2287,7 @@ const pageTitles = {
   chatlogs: '<i class="fas fa-comments"></i> ประวัติการสนทนา',
   users:    '<i class="fas fa-users"></i> ผู้ใช้งาน LINE',
   faq:      '<i class="fas fa-question-circle"></i> จัดการ FAQ',
+  kfiles:   '<i class="fas fa-file-alt"></i> ไฟล์ข้อมูล AI',
   scraper:  '<i class="fas fa-sync-alt"></i> ดึงข้อมูลเว็บไซต์',
   links:    '<i class="fas fa-link"></i> ลิงก์ภายนอกที่ค้นพบ (Discovered Links)',
 };
@@ -2069,13 +2311,14 @@ function showPage(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
-  const navOrder = ['overview','chatlogs','users','faq','scraper','links'];
+  const navOrder = ['overview','chatlogs','users','faq','kfiles','scraper','links'];
   document.querySelectorAll('.nav-item')[navOrder.indexOf(name)].classList.add('active');
   document.getElementById('page-title').innerHTML = pageTitles[name];
   if (name === 'chatlogs' && allLogs.length === 0) loadLogs(1);
   if (name === 'scraper') loadScraperStatus();
   if (name === 'users') loadUsers(1);
   if (name === 'faq') loadFAQ(1);
+  if (name === 'kfiles') loadKnowledgeFiles();
   if (name === 'links') loadDiscoveredLinks();
 }
 
@@ -3747,10 +3990,513 @@ async function runLiveInspect() {
 }
 
 // ── Init ────────────────────────────────
+
+// ── ไฟล์ข้อมูล AI (Knowledge Files) ─────────
+const KF_TYPES = ['pdf', 'docx', 'txt', 'md'];
+const KF_STATUS = { done: ['แปลงสำเร็จ', 'done'], failed: ['แปลงไม่สำเร็จ', 'failed'], pending: ['รอแปลง', 'pending'] };
+const KF_PREVIEW_MAX = 60000;
+let kfItems = [], kfMaxBytes = 10 * 1024 * 1024, kfEditing = null, kfDirty = false, kfMode = 'split';
+let kfSearchTimer = null, kfPreviewTimer = null, kfDeleteId = null, kfReplaceId = null;
+const kfQueue = []; let kfQueueBusy = false, kfQueueSeq = 0;
+
+function kfFmtSize(b) {
+  b = b || 0;
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1024) return Math.round(b / 1024) + ' KB';
+  return b + ' B';
+}
+function kfFmtDate(iso) {
+  if (!iso) return '-';
+  // backend เก็บเป็น UTC แบบไม่มีโซนเวลา → เติม Z แล้วแสดงเป็นเวลาไทย
+  const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z');
+  if (isNaN(d)) return '-';
+  return d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function kfExt(name) { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
+function kfCheckFile(file) {
+  const ext = kfExt(file.name);
+  if (ext === 'doc') return 'ไม่รองรับไฟล์ .doc แบบเก่า กรุณาเปิดใน Word แล้วบันทึกเป็น .docx ก่อน';
+  if (!KF_TYPES.includes(ext)) return 'รองรับเฉพาะไฟล์ PDF, DOCX, TXT และ MD';
+  if (file.size > kfMaxBytes) return 'ไฟล์ใหญ่เกิน 10 MB';
+  if (!file.size) return 'ไฟล์ว่างเปล่า';
+  return '';
+}
+function kfTypeBadge(t) { const s = KF_TYPES.includes(t) ? t : 'txt'; return `<span class="kf-type ${s}">${escHtml(String(t || '').toUpperCase())}</span>`; }
+function kfStatusPill(f) {
+  if (f.status === 'done' && !f.is_active) return '<span class="kf-pill off">ปิดการใช้กับ AI</span>';
+  const [label, cls] = KF_STATUS[f.status] || KF_STATUS.pending;
+  return `<span class="kf-pill ${cls}">${label}</span>`;
+}
+function kfBtn(label, color, onclick, icon) {
+  return `<button type="button" class="kf-btn ${color}" onclick="${onclick}">${icon ? `<i class="fas ${icon}"></i> ` : ''}${label}</button>`;
+}
+function kfActions(f) {
+  if (f.status === 'failed') {
+    return kfBtn('แปลงใหม่', 'amber', `kfReconvert(${f.id}, this)`) + kfBtn('แก้ไข', 'blue', `kfOpenEditor(${f.id})`)
+         + kfBtn('แทนที่ไฟล์', 'blue', `kfPickReplace(${f.id})`) + kfBtn('ลบ', 'red', `kfAskDelete(${f.id})`, 'fa-trash');
+  }
+  return kfBtn('ดู/แก้ไข', 'blue', `kfOpenEditor(${f.id})`, 'fa-edit') + kfBtn('ลบ', 'red', `kfAskDelete(${f.id})`, 'fa-trash');
+}
+function kfToggle(f) {
+  if (f.status !== 'done') return '<span style="color:#9ca3af">-</span>';
+  return `<label class="toggle-switch kf-mini" title="ให้ AI ใช้ไฟล์นี้ตอบคำถาม"><input type="checkbox" ${f.is_active ? 'checked' : ''} onchange="kfToggleActive(${f.id}, this)"><span class="toggle-slider"></span></label>`;
+}
+function kfSizeText(f) { return kfFmtSize(f.file_size) + (f.page_count ? ` · ${f.page_count} หน้า` : ''); }
+function kfMdText(f) { return f.status === 'done' ? `MD: ${(f.md_chars || 0).toLocaleString()} ตัวอักษร${f.md_edited ? ' · แก้เอง' : ''}` : 'MD: -'; }
+
+function kfSearchDebounced() { clearTimeout(kfSearchTimer); kfSearchTimer = setTimeout(loadKnowledgeFiles, 300); }
+
+async function loadKnowledgeFiles() {
+  const params = new URLSearchParams();
+  const q = document.getElementById('kf-search').value.trim();
+  const type = document.getElementById('kf-filter-type').value;
+  const status = document.getElementById('kf-filter-status').value;
+  if (q) params.set('q', q);
+  if (type) params.set('type', type);
+  if (status) params.set('status', status);
+  const tbody = document.getElementById('kf-table');
+  try {
+    const r = await fetch('/api/admin/knowledge-files?' + params.toString());
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    kfItems = d.items || [];
+    kfMaxBytes = d.max_bytes || kfMaxBytes;
+    const s = d.stats || {};
+    document.getElementById('kf-stat-total').textContent = (s.total || 0).toLocaleString();
+    document.getElementById('kf-stat-active').textContent = (s.active || 0).toLocaleString();
+    document.getElementById('kf-stat-chars').textContent = (s.md_chars || 0).toLocaleString();
+    document.getElementById('kf-stat-failed').textContent = (s.failed || 0).toLocaleString();
+    document.getElementById('kf-cat-list').innerHTML = (d.categories || []).map(c => `<option value="${escHtml(c)}"></option>`).join('');
+    kfRenderList(Boolean(q || type || status));
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7" class="kf-empty">โหลดรายการไฟล์ไม่สำเร็จ: ${escHtml(e.message)}</td></tr>`;
+    document.getElementById('kf-list-mobile').innerHTML = `<div class="kf-empty">โหลดรายการไฟล์ไม่สำเร็จ</div>`;
+  }
+}
+
+function kfRenderList(filtered) {
+  document.getElementById('kf-count').textContent = kfItems.length;
+  const tbody = document.getElementById('kf-table');
+  const mob = document.getElementById('kf-list-mobile');
+  if (!kfItems.length) {
+    const msg = filtered ? 'ไม่พบไฟล์ที่ตรงกับเงื่อนไข' : 'ยังไม่มีไฟล์ข้อมูล อัปโหลดไฟล์แรกได้จากกล่องด้านบน';
+    tbody.innerHTML = `<tr><td colspan="7" class="kf-empty">${msg}</td></tr>`;
+    mob.innerHTML = `<div class="kf-empty">${msg}</div>`;
+  } else {
+    tbody.innerHTML = kfItems.map(f => `
+      <tr>
+        <td>
+          <div class="kf-name">${kfTypeBadge(f.file_type)}
+            <div style="min-width:0"><div class="kf-title">${escHtml(f.title)}</div><div class="kf-fn">${escHtml(f.filename)}</div>
+            ${f.status === 'failed' && f.error ? `<div class="kf-err">${escHtml(f.error)}</div>` : ''}</div>
+          </div>
+        </td>
+        <td><span class="kf-cat" title="${escHtml(f.category)}">${escHtml(f.category)}</span></td>
+        <td>${escHtml(kfSizeText(f))}<div class="kf-sub">${escHtml(kfMdText(f))}</div></td>
+        <td>${kfStatusPill(f)}</td>
+        <td>${kfToggle(f)}</td>
+        <td style="font-size:.8rem;color:#6b7280">${escHtml(kfFmtDate(f.updated_at))}</td>
+        <td><div class="kf-actions">${kfActions(f)}</div></td>
+      </tr>`).join('');
+    mob.innerHTML = kfItems.map(f => `
+      <div class="kf-item">
+        <div class="kf-name" style="align-items:flex-start">${kfTypeBadge(f.file_type)}
+          <div style="min-width:0"><div class="kf-title">${escHtml(f.title)}</div><div class="kf-fn">${escHtml(f.filename)}</div>
+          ${f.status === 'failed' && f.error ? `<div class="kf-err">${escHtml(f.error)}</div>` : ''}</div>
+        </div>
+        <div class="kf-meta">${kfStatusPill(f)}<span class="kf-cat">${escHtml(f.category)}</span><span>${escHtml(kfSizeText(f))}</span><span>· ${escHtml(kfFmtDate(f.updated_at))}</span></div>
+        <div class="kf-bottom">
+          <div class="kf-switch-row" style="padding:0">${f.status === 'done' ? kfToggle(f) + '<span>ให้ AI ใช้</span>' : `<span style="color:#9ca3af">${f.status === 'failed' ? 'ต้องแก้ไขก่อนใช้' : 'รอแปลง'}</span>`}</div>
+          <div class="kf-actions">${kfActions(f)}</div>
+        </div>
+      </div>`).join('');
+  }
+  const failed = kfItems.filter(f => f.status === 'failed');
+  const note = document.getElementById('kf-failed-note');
+  if (failed.length) {
+    note.style.display = 'flex';
+    note.innerHTML = `<i class="fas fa-exclamation-circle" style="margin-top:3px"></i><div>มี ${failed.length} ไฟล์ที่แปลงไม่สำเร็จ AI จึงยังใช้ไม่ได้ ถ้าเป็นภาพสแกนให้อัปโหลด PDF ที่คัดลอกข้อความได้ด้วย "แทนที่ไฟล์" หรือกด "แก้ไข" แล้วพิมพ์เนื้อหาเองลงในช่อง Markdown</div>`;
+  } else {
+    note.style.display = 'none';
+  }
+}
+
+async function kfToggleActive(id, el) {
+  const on = el.checked;
+  el.disabled = true;
+  try {
+    const r = await fetch(`/api/admin/knowledge-files/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active: on }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+    loadKnowledgeFiles();
+  } catch (e) {
+    el.checked = !on;
+    alert('เปลี่ยนการตั้งค่าไม่สำเร็จ: ' + e.message);
+  } finally {
+    el.disabled = false;
+  }
+}
+
+// ── อัปโหลด (คิวทีละไฟล์ พร้อมแถบความคืบหน้า) ──
+function kfFilesPicked(files) {
+  const cat = document.getElementById('kf-upload-cat').value.trim();
+  const active = document.getElementById('kf-upload-active').checked;
+  for (const file of Array.from(files || [])) {
+    const err = kfCheckFile(file);
+    kfQueue.push({ id: ++kfQueueSeq, file, name: file.name, type: kfExt(file.name), cat, active,
+                   state: err ? 'error' : 'queued', pct: err ? 100 : 0, msg: err || 'รออัปโหลด' });
+  }
+  kfRenderQueue();
+  kfRunQueue();
+}
+function kfRenderQueue() {
+  const box = document.getElementById('kf-queue');
+  if (!kfQueue.length) { box.innerHTML = ''; return; }
+  const busy = kfQueue.some(x => ['queued', 'uploading', 'converting'].includes(x.state));
+  const color = s => ({ done: '#15803d', failed: '#b91c1c', error: '#b91c1c' }[s] || '#1d4ed8');
+  box.innerHTML = `<div class="kf-queue-head"><span>ไฟล์ที่กำลังนำเข้า</span>${busy ? '' : '<button type="button" class="kf-link" onclick="kfClearQueue()">ล้างรายการ</button>'}</div>`
+    + kfQueue.map(x => `
+      <div class="kf-qitem">
+        ${kfTypeBadge(x.type)}
+        <div class="kf-qinfo">
+          <div class="kf-qname" title="${escHtml(x.name)}">${escHtml(x.name)}</div>
+          <div class="kf-bar"><div style="width:${Math.max(3, x.pct)}%;background:${color(x.state)}"></div></div>
+          <div class="kf-qmsg" style="color:${color(x.state)}">${x.state === 'converting' || x.state === 'uploading' ? '<i class="fas fa-spinner fa-spin"></i> ' : ''}${escHtml(x.msg)}</div>
+        </div>
+      </div>`).join('');
+}
+function kfClearQueue() {
+  for (let i = kfQueue.length - 1; i >= 0; i--) if (!['queued', 'uploading', 'converting'].includes(kfQueue[i].state)) kfQueue.splice(i, 1);
+  kfRenderQueue();
+}
+function kfXhr(url, formData, onProgress) {
+  // ใช้ XHR แทน fetch เพื่อให้รู้ความคืบหน้าการอัปโหลด (ต้องแนบ CSRF เอง เพราะตัวห่อ fetch ไม่ครอบ XHR)
+  return new Promise(resolve => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url);
+    if (CSRF_TOKEN) x.setRequestHeader('X-CSRF-Token', CSRF_TOKEN);
+    x.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total, false); };
+    x.upload.onload = () => onProgress && onProgress(1, true);
+    x.onload = () => {
+      let d = {};
+      try { d = JSON.parse(x.responseText); } catch (e) {}
+      resolve({ ok: x.status >= 200 && x.status < 300, status: x.status, data: d });
+    };
+    x.onerror = () => resolve({ ok: false, status: 0, data: { error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' } });
+    x.send(formData);
+  });
+}
+function kfHttpError(res) {
+  if (res.data && res.data.error) return res.data.error;
+  if (res.status === 401) return 'หมดเวลาเข้าสู่ระบบ กรุณารีเฟรชหน้าแล้วเข้าสู่ระบบใหม่';
+  if (res.status === 413) return 'ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้';
+  return 'อัปโหลดไม่สำเร็จ (HTTP ' + res.status + ')';
+}
+async function kfUploadOne(item) {
+  item.state = 'uploading'; item.msg = 'กำลังอัปโหลด...';
+  kfRenderQueue();
+  const fd = new FormData();
+  fd.append('file', item.file);
+  fd.append('category', item.cat);
+  fd.append('is_active', item.active ? 'true' : 'false');
+  const res = await kfXhr('/api/admin/knowledge-files', fd, (p, done) => {
+    item.pct = Math.round(p * 85);
+    if (done) { item.state = 'converting'; item.msg = 'กำลังแปลงเป็น Markdown...'; }
+    kfRenderQueue();
+  });
+  item.pct = 100;
+  if (res.ok && res.data.status === 'done') {
+    item.state = 'done';
+    item.msg = `แปลงสำเร็จ · ${(res.data.md_chars || 0).toLocaleString()} ตัวอักษร` + (res.data.is_active ? '' : ' (ยังไม่เปิดให้ AI ใช้)');
+  } else if (res.ok) {
+    item.state = 'failed'; item.msg = res.data.error || 'แปลงไม่สำเร็จ';
+  } else {
+    item.state = 'error'; item.msg = kfHttpError(res);
+  }
+}
+async function kfRunQueue() {
+  if (kfQueueBusy) return;
+  kfQueueBusy = true;
+  try {
+    let item;
+    while ((item = kfQueue.find(x => x.state === 'queued'))) {
+      await kfUploadOne(item);
+      kfRenderQueue();
+      loadKnowledgeFiles();
+    }
+  } finally {
+    kfQueueBusy = false;
+    kfRenderQueue();
+  }
+}
+(function kfInitDrop() {
+  const drop = document.getElementById('kf-drop');
+  if (!drop) return;
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', e => kfFilesPicked(e.dataTransfer.files));
+})();
+
+// ── แปลงใหม่ / แทนที่ / ดาวน์โหลด / ลบ ──
+function kfFind(id) { return (kfEditing && kfEditing.id === id) ? kfEditing : kfItems.find(f => f.id === id); }
+function kfBusy(btn, on) {
+  if (!btn) return;
+  if (on) { btn.dataset.html = btn.innerHTML; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังแปลง...'; btn.disabled = true; }
+  else { btn.innerHTML = btn.dataset.html || btn.innerHTML; btn.disabled = false; }
+}
+async function kfReconvert(id, btn) {
+  const f = kfFind(id);
+  const inEditor = kfEditing && kfEditing.id === id;
+  let msg = 'แปลงไฟล์ต้นฉบับเป็น Markdown ใหม่?';
+  if (f && f.md_edited) msg = 'Markdown ที่แก้เองไว้จะถูกแทนที่ด้วยผลการแปลงใหม่ ต้องการทำต่อ?';
+  if (inEditor && kfDirty) msg = 'การแก้ไขที่ยังไม่บันทึกจะหายไป และ' + msg.replace('?', '') + ' ต้องการทำต่อ?';
+  if (!confirm(msg)) return;
+  kfBusy(btn, true);
+  try {
+    const r = await fetch(`/api/admin/knowledge-files/${id}/reconvert`, { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(d.error || 'แปลงใหม่ไม่สำเร็จ'); return; }
+    if (d.status === 'failed') alert('แปลงไม่สำเร็จ: ' + (d.error || ''));
+    if (inEditor) { kfDirty = false; await kfOpenEditor(id); } else loadKnowledgeFiles();
+  } finally {
+    kfBusy(btn, false);
+  }
+}
+function kfPickReplace(id) {
+  if (kfEditing && kfEditing.id === id && kfDirty && !confirm('การแก้ไขที่ยังไม่บันทึกจะหายไปเมื่อแทนที่ไฟล์ ต้องการทำต่อ?')) return;
+  kfReplaceId = id;
+  document.getElementById('kf-replace-input').click();
+}
+async function kfReplacePicked(file) {
+  const id = kfReplaceId;
+  kfReplaceId = null;
+  if (!file || !id) return;
+  const err = kfCheckFile(file);
+  if (err) { alert(err); return; }
+  const f = kfFind(id);
+  if (!confirm(`แทนที่ "${f ? f.filename : 'ไฟล์เดิม'}" ด้วย "${file.name}" แล้วแปลงใหม่?`)) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  const msgEl = document.getElementById('kfe-msg');
+  if (kfEditing) { msgEl.style.color = '#1d4ed8'; msgEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังอัปโหลดและแปลงไฟล์ใหม่...'; }
+  const res = await kfXhr(`/api/admin/knowledge-files/${id}/replace`, fd);
+  if (kfEditing) msgEl.textContent = '';
+  if (!res.ok) { alert(kfHttpError(res)); return; }
+  if (res.data.status === 'failed') alert('อัปโหลดแล้วแต่แปลงไม่สำเร็จ: ' + (res.data.error || ''));
+  if (kfEditing && kfEditing.id === id) { kfDirty = false; await kfOpenEditor(id); } else loadKnowledgeFiles();
+}
+function kfDownloadOriginal(id) { window.location.href = `/api/admin/knowledge-files/${id}/download?format=original`; }
+function kfDownloadMd() {
+  // ดาวน์โหลดจากช่องแก้ไขโดยตรง ได้ตามที่เห็นบนจอแม้ยังไม่ได้กดบันทึก
+  if (!kfEditing) return;
+  const blob = new Blob([document.getElementById('kfe-md').value], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (kfEditing.filename || 'file').replace(/\.[^.]+$/, '') + '.md';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function kfAskDelete(id) {
+  const f = kfFind(id);
+  kfDeleteId = id;
+  document.getElementById('kf-del-name').textContent = f ? f.title : ('#' + id);
+  document.getElementById('kf-delete-modal').classList.add('open');
+}
+function kfCloseDelete() { kfDeleteId = null; document.getElementById('kf-delete-modal').classList.remove('open'); }
+async function kfConfirmDelete() {
+  const id = kfDeleteId;
+  if (!id) return;
+  const btn = document.getElementById('kf-del-confirm');
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/admin/knowledge-files/${id}`, { method: 'DELETE' });
+    if (!r.ok) { alert('ลบไม่สำเร็จ'); return; }
+    kfCloseDelete();
+    if (kfEditing && kfEditing.id === id) kfCloseEditor(true); else loadKnowledgeFiles();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── หน้าแก้ไข Markdown ──
+function kfMarkDirty() { kfDirty = true; kfUpdateInfo(); }
+function kfUpdateInfo() {
+  const el = document.getElementById('kfe-info');
+  const n = document.getElementById('kfe-md').value.length;
+  el.textContent = `${n.toLocaleString()} ตัวอักษร` + (kfDirty ? ' · แก้แล้วยังไม่บันทึก' : '');
+  el.classList.toggle('dirty', kfDirty);
+}
+function kfOnMdInput() {
+  kfMarkDirty();
+  clearTimeout(kfPreviewTimer);
+  kfPreviewTimer = setTimeout(kfRenderPreview, 250);
+}
+function kfSetMode(mode) {
+  kfMode = mode;
+  const split = document.getElementById('kfe-split');
+  split.className = 'kf-split mode-' + mode;
+  document.querySelectorAll('#kf-editor .kf-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+  if (mode !== 'source') kfRenderPreview();
+}
+function kfRenderPreview() {
+  const md = document.getElementById('kfe-md').value;
+  const cut = md.length > KF_PREVIEW_MAX;
+  document.getElementById('kfe-preview').innerHTML = kfRenderMarkdown(cut ? md.slice(0, KF_PREVIEW_MAX) : md)
+    + (cut ? `<p style="color:#9ca3af;font-size:.8rem">… แสดงตัวอย่างแค่ ${KF_PREVIEW_MAX.toLocaleString()} ตัวอักษรแรก (AI ใช้เนื้อหาทั้งหมด)</p>` : '');
+}
+function kfFillEditorHeader(f) {
+  document.getElementById('kfe-type').innerHTML = kfTypeBadge(f.file_type);
+  document.getElementById('kfe-heading').textContent = f.title;
+  document.getElementById('kfe-sub').textContent = `${f.filename} · ${kfSizeText(f)}` + (f.converted_at ? ` · แปลงเมื่อ ${kfFmtDate(f.converted_at)}` : '');
+  document.getElementById('kfe-status').innerHTML = kfStatusPill(f);
+  const errEl = document.getElementById('kfe-error');
+  if (f.status === 'failed') {
+    errEl.style.display = 'flex';
+    errEl.innerHTML = `<i class="fas fa-exclamation-circle" style="margin-top:3px"></i><div><b>แปลงไม่สำเร็จ:</b> ${escHtml(f.error || '')}<br>พิมพ์เนื้อหาเองลงในช่อง Markdown แล้วกดบันทึก AI ก็จะใช้ไฟล์นี้ได้</div>`;
+  } else {
+    errEl.style.display = 'none';
+  }
+}
+async function kfOpenEditor(id) {
+  if (kfEditing && kfEditing.id !== id && kfDirty && !confirm('มีการแก้ไขที่ยังไม่บันทึก ต้องการเปิดไฟล์อื่นโดยไม่บันทึก?')) return;
+  const r = await fetch(`/api/admin/knowledge-files/${id}`);
+  const f = await r.json().catch(() => ({}));
+  if (!r.ok) { alert(f.error || 'โหลดไฟล์ไม่สำเร็จ'); return; }
+  kfEditing = f;
+  kfDirty = false;
+  kfFillEditorHeader(f);
+  document.getElementById('kfe-title').value = f.title || '';
+  document.getElementById('kfe-cat').value = f.category || '';
+  document.getElementById('kfe-active').checked = !!f.is_active;
+  document.getElementById('kfe-md').value = f.markdown || '';
+  document.getElementById('kfe-msg').textContent = '';
+  if (window.innerWidth <= 900 && kfMode === 'split') kfMode = 'source';
+  kfSetMode(kfMode);
+  kfRenderPreview();
+  kfUpdateInfo();
+  document.getElementById('kf-main').style.display = 'none';
+  document.getElementById('kf-editor').style.display = 'block';
+  document.getElementById('page-title').innerHTML = pageTitles.kfiles + ' <span style="color:#9ca3af;font-weight:400">› แก้ไขไฟล์</span>';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function kfCloseEditor(force) {
+  if (!force && kfDirty && !confirm('มีการแก้ไขที่ยังไม่บันทึก ต้องการออกโดยไม่บันทึก?')) return;
+  kfEditing = null;
+  kfDirty = false;
+  document.getElementById('kf-editor').style.display = 'none';
+  document.getElementById('kf-main').style.display = 'block';
+  document.getElementById('page-title').innerHTML = pageTitles.kfiles;
+  loadKnowledgeFiles();
+}
+async function kfSaveEditor() {
+  if (!kfEditing) return;
+  const md = document.getElementById('kfe-md').value;
+  if (!md.trim() && !confirm('ช่อง Markdown ว่างอยู่ AI จะใช้ไฟล์นี้ไม่ได้ ต้องการบันทึกต่อ?')) return;
+  const body = {
+    title: document.getElementById('kfe-title').value,
+    category: document.getElementById('kfe-cat').value,
+    is_active: document.getElementById('kfe-active').checked,
+    markdown: md,
+  };
+  const btn = document.getElementById('kfe-save');
+  const msgEl = document.getElementById('kfe-msg');
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/admin/knowledge-files/${kfEditing.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { msgEl.style.color = '#dc2626'; msgEl.textContent = d.error || 'บันทึกไม่สำเร็จ'; return; }
+    kfEditing = d;
+    kfDirty = false;
+    kfFillEditorHeader(d);
+    document.getElementById('kfe-title').value = d.title;
+    document.getElementById('kfe-cat').value = d.category;
+    kfUpdateInfo();
+    msgEl.style.color = '#16a34a';
+    msgEl.textContent = d.status === 'done' && d.is_active ? 'บันทึกแล้ว AI ใช้ข้อมูลใหม่ตอบได้ทันที' : 'บันทึกแล้ว (AI ยังไม่ใช้ไฟล์นี้)';
+    setTimeout(() => { if (msgEl.textContent.startsWith('บันทึกแล้ว')) msgEl.textContent = ''; }, 4000);
+  } finally {
+    btn.disabled = false;
+  }
+}
+window.addEventListener('beforeunload', e => { if (kfEditing && kfDirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// แสดงตัวอย่าง Markdown แบบปลอดภัย: escape HTML ทั้งหมดก่อน แล้วค่อยแปลงรูปแบบที่ใช้บ่อย
+function kfInline(s) {
+  return s.replace(/`([^`]+)`/g, '<code>$1</code>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+}
+function kfTableCells(line) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+}
+function kfRenderMarkdown(md) {
+  const lines = (md || '').split('\n');
+  let html = '', para = [], i = 0;
+  const flush = () => { if (para.length) { html += '<p>' + para.map(l => kfInline(escHtml(l))).join('<br>') + '</p>'; para = []; } };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^```/.test(line)) {
+      flush();
+      const buf = [];
+      i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      html += '<pre><code>' + escHtml(buf.join('\n')) + '</code></pre>';
+      continue;
+    }
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) { flush(); html += `<h${h[1].length}>${kfInline(escHtml(h[2]))}</h${h[1].length}>`; i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
+      flush();
+      const head = kfTableCells(line);
+      i += 2;
+      let rows = '';
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        rows += '<tr>' + kfTableCells(lines[i]).map(c => `<td>${kfInline(escHtml(c))}</td>`).join('') + '</tr>';
+        i++;
+      }
+      html += '<table><thead><tr>' + head.map(c => `<th>${kfInline(escHtml(c))}</th>`).join('') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+      continue;
+    }
+    const listRe = /^\s*([-*+]|\d+[.)])\s+/;
+    if (listRe.test(line)) {
+      flush();
+      const ordered = /^\s*\d/.test(line);
+      const items = [];
+      while (i < lines.length && listRe.test(lines[i]) && /^\s*\d/.test(lines[i]) === ordered) items.push(lines[i++].replace(listRe, ''));
+      const tag = ordered ? 'ol' : 'ul';
+      html += `<${tag}>` + items.map(t => `<li>${kfInline(escHtml(t))}</li>`).join('') + `</${tag}>`;
+      continue;
+    }
+    if (!line.trim()) { flush(); i++; continue; }
+    para.push(line);
+    i++;
+  }
+  flush();
+  return html || '<p style="color:#9ca3af">ยังไม่มีเนื้อหา</p>';
+}
+
 loadStats();
 fetchUnmappedCount();
 setInterval(loadStats, 60000); // refresh ทุก 1 นาที
 </script>
+<!-- Modal: ยืนยันลบไฟล์ข้อมูล AI -->
+<div id="kf-delete-modal" class="modal-overlay" onclick="if (event.target === this) kfCloseDelete()">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-body" style="padding:24px;">
+      <div style="width:48px;height:48px;border-radius:50%;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:1.3rem;margin-bottom:12px;"><i class="fas fa-exclamation"></i></div>
+      <div style="font-weight:700;font-size:1.05rem;color:#1f2937;margin-bottom:8px;word-break:break-word;">ลบไฟล์ "<span id="kf-del-name"></span>" ?</div>
+      <div style="font-size:.88rem;color:#6b7280;line-height:1.6;">
+        ไฟล์ต้นฉบับและ Markdown จะถูกลบ และ AI จะไม่ใช้ข้อมูลจากไฟล์นี้ตอบคำถามอีก ย้อนกลับไม่ได้<br>
+        ถ้าแค่ไม่อยากให้ AI ใช้ชั่วคราว ให้ปิดสวิตช์ "ให้ AI ใช้" แทน
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" style="background:#f3f4f6;color:#374151;" onclick="kfCloseDelete()">ยกเลิก</button>
+      <button type="button" class="btn btn-danger" id="kf-del-confirm" onclick="kfConfirmDelete()"><i class="fas fa-trash"></i> ลบไฟล์</button>
+    </div>
+  </div>
+</div>
 <!-- Modal: จัดการและเปิดใช้งานลิงก์บริการ -->
 <div id="link-edit-modal" class="modal-overlay">
   <div class="modal-box">

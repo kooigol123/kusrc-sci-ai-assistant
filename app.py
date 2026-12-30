@@ -15,9 +15,10 @@ from collections import Counter
 from bs4 import BeautifulSoup
 import backend.open_courses as open_courses
 from backend.config import GEMINI_API_KEY, GEMINI_API_KEY2, GEMINI_API_KEY3
-from backend.models import ChatLog, DiscoveredLink, FAQ, ScrapedPage, ScrapeLog, db
+from backend.models import ChatLog, DiscoveredLink, FAQ, KnowledgeFile, ScrapedPage, ScrapeLog, db
 from backend.services.documents import ALL_PDFS, CURRICULUM_PDF_DIR, PDF_LIST_STR
 from backend.services.faq import guess_faq_category
+from backend.services.knowledge_files import KNOWLEDGE_DEFAULT_CATEGORY, chunk_markdown, knowledge_source_name
 from backend.services.links import get_ignored_urls, invalidate_links_cache
 from backend.services.settings import get_setting
 from backend.utils import _get_thai_date_str, utc_now
@@ -221,6 +222,32 @@ def load_context_from_db():
         print(f"[Context] Loaded {len(CHAT_CONTEXT)} pages from DB")
     # โหลดหลักสูตรต่อท้ายเสมอ กันข้อมูลหายหลัง scrape เสร็จ
     load_curriculum_pdfs()
+    load_knowledge_files()
+
+def load_knowledge_files():
+    """แทนที่ชิ้นข้อมูลจากไฟล์ที่แอดมินอัปโหลด (เมนู "ไฟล์ข้อมูล AI") ใน CHAT_CONTEXT ด้วยของล่าสุด
+    เรียกหลังเพิ่ม/แก้/ลบไฟล์ โดยไม่ต้องโหลดหน้าเว็บและหลักสูตรใหม่ทั้งหมด"""
+    global CHAT_CONTEXT
+    chunks = []
+    try:
+        with app.app_context():
+            from sqlalchemy.orm import load_only, undefer
+            rows = (KnowledgeFile.query
+                    .options(load_only(KnowledgeFile.id, KnowledgeFile.title, KnowledgeFile.category),
+                             undefer(KnowledgeFile.markdown))
+                    .filter(KnowledgeFile.status == "done", KnowledgeFile.is_active.is_(True))
+                    .order_by(KnowledgeFile.id.asc()).all())
+            for f in rows:
+                source = knowledge_source_name(f.title)
+                for piece in chunk_markdown(f.markdown or "", f.title):
+                    chunks.append({"source": source, "category": f.category or KNOWLEDGE_DEFAULT_CATEGORY,
+                                   "content": piece, "kind": "knowledge_file"})
+    except Exception as e:
+        print(f"[Knowledge] โหลดไฟล์ข้อมูลไม่สำเร็จ: {e}")
+        return
+    # สร้าง list ใหม่แล้วสลับทีเดียว คำขอที่กำลังค้นหาอยู่จะยังใช้ list เดิมได้ครบ
+    CHAT_CONTEXT = [d for d in CHAT_CONTEXT if d.get("kind") != "knowledge_file"] + chunks
+    print(f"[Knowledge] Loaded {len(rows)} files ({len(chunks)} chunks) into context")
 
 # ──────────────────────────────────────────
 # System Links Registry (Data-Driven Link System)
@@ -2664,6 +2691,7 @@ from backend.routes.documents import documents_bp
 from backend.routes.faq import faq_bp
 from backend.routes.health import hello
 from backend.routes.knowledge import knowledge_bp
+from backend.routes.knowledge_files import knowledge_files_bp
 from backend.routes.links import links_bp
 from backend.routes.scrape import scrape_bp
 from backend.routes.settings import settings_bp
@@ -2675,6 +2703,7 @@ app.extensions["ask_gemini"] = ask_gemini
 app.extensions["generate_chat_debug_analysis"] = generate_chat_debug_analysis
 app.extensions["load_context_from_db"] = load_context_from_db
 app.extensions["load_faq_from_db"] = load_faq_from_db
+app.extensions["load_knowledge_files"] = load_knowledge_files
 app.extensions["scrape_in_background"] = scrape_in_background
 app.extensions["sync_discovered_links_from_db"] = sync_discovered_links_from_db
 
@@ -2689,6 +2718,7 @@ app.register_blueprint(users_bp)
 app.register_blueprint(debug_bp)
 app.register_blueprint(faq_bp)
 app.register_blueprint(knowledge_bp)
+app.register_blueprint(knowledge_files_bp)
 app.register_blueprint(links_bp)
 app.register_blueprint(scrape_bp)
 app.register_blueprint(stats_bp)
