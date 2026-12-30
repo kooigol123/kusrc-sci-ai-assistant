@@ -55,6 +55,7 @@ class FAQ(db.Model):
     question   = db.Column(db.Text, nullable=False)
     answer     = db.Column(db.Text, nullable=False)
     category   = db.Column(db.String(100), default="ทั่วไป")
+    categories = db.Column(db.Text)   # JSON list หลายหมวด (#40) หมวดแรกตรงกับ category
     created_at = db.Column(db.DateTime, default=utc_now)
     updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
