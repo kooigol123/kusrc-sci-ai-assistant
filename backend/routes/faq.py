@@ -1,9 +1,13 @@
 """API จัดการ FAQ สำหรับแอดมิน"""
+from collections import Counter
+
 from flask import Blueprint, current_app, jsonify, request
+from sqlalchemy import and_, or_
 
 from backend.models import FAQ, db
 from backend.services.auth_guard import admin_required
-from backend.services.faq import FAQ_DEFAULT_CATEGORIES, FAQ_FALLBACK_CATEGORY, _clean_faq_category
+from backend.services.faq import (FAQ_DEFAULT_CATEGORIES, FAQ_MAX_CATEGORIES, clean_faq_categories,
+                                  dump_faq_categories, faq_categories_of)
 from backend.utils import utc_now
 
 faq_bp = Blueprint("faq", __name__)
@@ -20,7 +24,12 @@ def api_faq_list():
     if search:
         query = query.filter(FAQ.question.ilike(f"%{search}%") | FAQ.answer.ilike(f"%{search}%"))
     if category:
-        query = query.filter(FAQ.category == category)
+        # FAQ หลายหมวด: หาชื่อหมวดแบบมีเครื่องหมายคำพูดใน JSON ("หอพัก") จะได้ไม่ไปตรงกับหมวดที่ชื่อยาวกว่า
+        # แถวที่ยังไม่มี categories (ก่อน migrate) เทียบกับ category เดิม
+        query = query.filter(or_(
+            FAQ.categories.contains(dump_faq_categories([category])[1:-1], autoescape=True),
+            and_(or_(FAQ.categories == None, FAQ.categories == ""), FAQ.category == category),  # noqa: E711
+        ))
     paginated = query.order_by(FAQ.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
     return jsonify({
         "items": [_faq_to_dict(f) for f in paginated.items],
@@ -28,19 +37,28 @@ def api_faq_list():
         "pages": paginated.pages,
         "current": page,
         "categories": _faq_category_summary(),
+        "faq_count": FAQ.query.count(),
+        "max_categories": FAQ_MAX_CATEGORIES,
     })
 
 
 def _faq_to_dict(f):
+    cats = faq_categories_of(f.categories, f.category)
     return {"id": f.id, "question": f.question, "answer": f.answer,
-            "category": f.category or FAQ_FALLBACK_CATEGORY}
+            "categories": cats, "category": cats[0]}
+
+
+def _set_faq_categories(faq, cats):
+    faq.categories = dump_faq_categories(cats)
+    faq.category = cats[0][:100]   # หมวดหลัก เก็บไว้ให้โค้ด/ข้อมูลเดิม
 
 
 def _faq_category_summary():
-    """หมวดเริ่มต้น + หมวดที่ admin เพิ่มเอง พร้อมจำนวน FAQ ในแต่ละหมวด (หมวดเริ่มต้นแสดงแม้ยังไม่มี FAQ)"""
-    counts = dict(db.session.query(FAQ.category, db.func.count(FAQ.id)).group_by(FAQ.category).all())
-    if None in counts:
-        counts[FAQ_FALLBACK_CATEGORY] = counts.get(FAQ_FALLBACK_CATEGORY, 0) + counts.pop(None)
+    """หมวดเริ่มต้น + หมวดที่ admin เพิ่มเอง พร้อมจำนวน FAQ ในแต่ละหมวด (หมวดเริ่มต้นแสดงแม้ยังไม่มี FAQ)
+    FAQ ที่มีหลายหมวดนับในทุกหมวดที่อยู่"""
+    counts = Counter()
+    for cats_json, cat in db.session.query(FAQ.categories, FAQ.category).all():
+        counts.update(set(faq_categories_of(cats_json, cat)))
     names = list(FAQ_DEFAULT_CATEGORIES) + sorted(c for c in counts if c and c not in FAQ_DEFAULT_CATEGORIES)
     return [{"name": n, "count": counts.get(n, 0), "custom": n not in FAQ_DEFAULT_CATEGORIES} for n in names]
 
@@ -53,7 +71,9 @@ def api_faq_create():
     a = (data.get("answer") or "").strip()
     if not q or not a:
         return jsonify({"error": "กรุณาใส่คำถามและคำตอบ"}), 400
-    faq = FAQ(question=q, answer=a, category=_clean_faq_category(data.get("category"), q))
+    faq = FAQ(question=q, answer=a)
+    # รับ "categories" (list) และ "category" (string แบบเดิม) ไม่ส่งหรือส่งว่าง = จัดหมวดอัตโนมัติ
+    _set_faq_categories(faq, clean_faq_categories(data.get("categories", data.get("category")), q))
     db.session.add(faq)
     db.session.commit()
     current_app.extensions["load_faq_from_db"]()
@@ -71,8 +91,8 @@ def api_faq_update(faq_id):
         return jsonify({"error": "กรุณาใส่คำถามและคำตอบ"}), 400
     faq.question = q
     faq.answer   = a
-    if "category" in data:
-        faq.category = _clean_faq_category(data.get("category"), q)
+    if "categories" in data or "category" in data:
+        _set_faq_categories(faq, clean_faq_categories(data.get("categories", data.get("category")), q))
     faq.updated_at = utc_now()
     db.session.commit()
     current_app.extensions["load_faq_from_db"]()

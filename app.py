@@ -17,7 +17,7 @@ import backend.open_courses as open_courses
 from backend.config import GEMINI_API_KEY, GEMINI_API_KEY2, GEMINI_API_KEY3
 from backend.models import ChatLog, DiscoveredLink, FAQ, ScrapedPage, ScrapeLog, db
 from backend.services.documents import ALL_PDFS, CURRICULUM_PDF_DIR, PDF_LIST_STR
-from backend.services.faq import guess_faq_category
+from backend.services.faq import dump_faq_categories, guess_faq_categories
 from backend.services.links import get_ignored_urls, invalidate_links_cache
 from backend.services.settings import get_setting
 from backend.utils import _get_thai_date_str, utc_now
@@ -190,7 +190,8 @@ def migrate_faq_from_excel():
             q = str(row[1]).strip() if row[1] else ""
             a = str(row[2]).strip() if row[2] else ""
             if q and a:
-                db.session.add(FAQ(question=q, answer=a, category=guess_faq_category(q)))
+                cats = guess_faq_categories(q)
+                db.session.add(FAQ(question=q, answer=a, category=cats[0], categories=dump_faq_categories(cats)))
                 count += 1
         db.session.commit()
         print(f"[FAQ] Migrated {count} entries from Excel to DB")
@@ -2899,12 +2900,22 @@ def initialize_app():
                         conn.execute(text("ALTER TABLE faq ADD COLUMN category VARCHAR(100)"))
                         conn.commit()
                     print("[Migration] Added column: category to faq")
-                uncategorized = FAQ.query.filter((FAQ.category == None) | (FAQ.category == "")).all()  # noqa: E711
-                for f in uncategorized:
-                    f.category = guess_faq_category(f.question)
-                if uncategorized:
+                # หลายหมวดต่อ FAQ (#40): คอลัมน์ categories เก็บ JSON list
+                if "categories" not in faq_columns:
+                    with db.engine.connect() as conn:
+                        conn.execute(text("ALTER TABLE faq ADD COLUMN categories TEXT"))
+                        conn.commit()
+                    print("[Migration] Added column: categories to faq")
+                # FAQ ที่ยังไม่มีหมวดเลย: จัดหมวดอัตโนมัติ / FAQ ที่มีหมวดเดียวแบบเดิม: ย้ายมาเป็น list 1 หมวด
+                # (ไม่เดาหมวดเพิ่มให้ FAQ เดิม เพราะ admin อาจตั้งหมวดไว้เองแล้ว)
+                pending = FAQ.query.filter((FAQ.categories == None) | (FAQ.categories == "")).all()  # noqa: E711
+                for f in pending:
+                    cats = [f.category] if f.category else guess_faq_categories(f.question)
+                    f.category = cats[0]
+                    f.categories = dump_faq_categories(cats)
+                if pending:
                     db.session.commit()
-                    print(f"[Migration] Categorized {len(uncategorized)} FAQ entries")
+                    print(f"[Migration] Set categories for {len(pending)} FAQ entries")
         except Exception as e:
             db.session.rollback()
             print(f"[Migration] faq category Error: {e}")

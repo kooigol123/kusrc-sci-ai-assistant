@@ -1497,6 +1497,34 @@ input:checked + .toggle-slider:before {
   flex-shrink: 0 !important;
 }
 
+/* FAQ: ปุ่มเลือกหมวด (เลือกได้หลายหมวด #40) */
+.faq-cat-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.faq-cat-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 99px; border: 1px solid #e5e7eb;
+  background: #fff; color: #374151; font-size: .82rem; font-family: inherit;
+  cursor: pointer; transition: .15s; line-height: 1.3;
+}
+.faq-cat-chip:hover { border-color: #9ca3af; }
+.faq-cat-chip.selected { font-weight: 600; border-width: 1.5px; padding: 5.5px 11.5px 5.5px 10px; }
+.faq-cat-chip.selected::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.faq-cat-chip.add { border: 1px dashed #1a5f3f; color: #1a5f3f; font-weight: 600; }
+.faq-cat-new-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.faq-cat-new-row input {
+  flex: 1; min-width: 0; padding: 9px 14px; border: 1px solid #e5e7eb; border-radius: 7px;
+  font-size: .9rem; font-family: inherit; outline: none;
+}
+.faq-cat-new-btns { display: flex; gap: 8px; }
+.faq-cat-help { font-size: .75rem; color: #9ca3af; margin-top: 6px; }
+.faq-cat-help.warn { color: #dc2626; }
+.faq-cat-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 640px) {
+  /* มือถือ: ปุ่มหมวดใหญ่ขึ้น (สูงราว 40px) และช่องเพิ่มหมวดเรียงลงมา */
+  .faq-cat-chip { padding: 10px 14px; font-size: .88rem; }
+  .faq-cat-chip.selected { padding: 9.5px 13.5px 9.5px 12px; }
+  .faq-cat-new-row { flex-direction: column; align-items: stretch; }
+  .faq-cat-new-btns .btn { flex: 1; justify-content: center; }
+}
 </style>
 </head>
 <body>
@@ -1752,12 +1780,16 @@ input:checked + .toggle-slider:before {
         <textarea id="faq-a" rows="4" placeholder="พิมพ์คำตอบ..." style="width:100%;padding:9px 14px;border:1px solid #e5e7eb;border-radius:7px;font-size:.9rem;font-family:inherit;outline:none;resize:vertical;"></textarea>
       </div>
       <div style="margin-bottom:12px;">
-        <label style="font-size:.85rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;">หมวดหมู่</label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <select id="faq-cat" onchange="onFaqCatChange('faq-cat','faq-cat-new')" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid #e5e7eb;border-radius:7px;font-size:.9rem;font-family:inherit;background:#fff;"></select>
-          <input id="faq-cat-new" type="text" maxlength="100" placeholder="ชื่อหมวดใหม่..." style="display:none;flex:1;min-width:200px;padding:9px 14px;border:1px solid #e5e7eb;border-radius:7px;font-size:.9rem;font-family:inherit;outline:none;">
+        <label style="font-size:.85rem;font-weight:600;color:#374151;display:block;margin-bottom:6px;">หมวดหมู่ <span style="font-weight:400;color:#6b7280;font-size:.78rem;">(เลือกได้หลายหมวด)</span></label>
+        <div id="faq-cat-picker" class="faq-cat-picker"></div>
+        <div id="faq-cat-new-row" class="faq-cat-new-row" style="display:none;">
+          <input id="faq-cat-new" type="text" maxlength="100" placeholder="ชื่อหมวดใหม่..." onkeydown="if(event.key==='Enter'){event.preventDefault();addNewFaqCat('faq');}">
+          <div class="faq-cat-new-btns">
+            <button type="button" class="btn btn-primary" onclick="addNewFaqCat('faq')">เพิ่ม</button>
+            <button type="button" class="btn" style="background:#f3f4f6;color:#374151;" onclick="closeNewFaqCat('faq')">ยกเลิก</button>
+          </div>
         </div>
-        <div style="font-size:.75rem;color:#9ca3af;margin-top:4px;">เลือก "จัดหมวดอัตโนมัติ" ระบบจะเลือกหมวดจากคำในคำถามให้</div>
+        <div id="faq-cat-help" class="faq-cat-help"></div>
       </div>
       <div style="display:flex;gap:10px;">
         <button class="btn btn-primary" onclick="saveFAQ()"><i class="fas fa-save"></i> บันทึก</button>
@@ -2424,42 +2456,101 @@ function renderUserPagination(pages, current) {
 // ── FAQ ──────────────────────────────────
 let faqPage = 1, faqSearchKw = '', faqFilterCat = '';
 let faqCategories = [];   // [{name, count, custom}] จากเซิร์ฟเวอร์
-const FAQ_CAT_AUTO = '__auto__', FAQ_CAT_NEW = '__new__';
+let faqMaxCats = 5;       // หมวดสูงสุดต่อ FAQ 1 ข้อ (เซิร์ฟเวอร์ส่งมา)
+let faqItemsById = {};    // FAQ ในหน้าปัจจุบัน ใช้ตอนกดแก้ไข
+// ปุ่มเลือกหมวดมี 2 ชุด: 'faq' = ฟอร์มหลัก, 'convert' = หน้าต่างบันทึกแชตเป็น FAQ
+// ไม่เลือกหมวดเลย = ให้เซิร์ฟเวอร์จัดหมวดอัตโนมัติ
+const faqCatState = { faq: { sel: [], extra: [] }, convert: { sel: [], extra: [] } };
+const FAQ_CAT_PALETTE = [['#eff6ff','#1d4ed8'],['#fef3c7','#b45309'],['#ecfdf5','#047857'],['#fdf2f8','#be185d'],
+                         ['#f5f3ff','#6d28d9'],['#ecfeff','#0e7490'],['#fff7ed','#c2410c'],['#f3f4f6','#4b5563']];
 
-// เติมตัวเลือกหมวดใน <select> ของฟอร์ม (ฟอร์มหลักและหน้าต่างบันทึกจากแชต) โดยคงค่าที่เลือกไว้
-function fillFaqCatSelect(selectId, selected) {
-  const sel = document.getElementById(selectId);
-  if (!sel) return;
-  const keep = selected !== undefined ? selected : sel.value;
+function faqCatColors(name) {
+  const idx = faqCategories.findIndex(c => c.name === name);
+  return FAQ_CAT_PALETTE[(idx < 0 ? FAQ_CAT_PALETTE.length - 1 : idx) % FAQ_CAT_PALETTE.length];
+}
+
+function setFaqCatHelp(key, warn) {
+  const el = document.getElementById(key + '-cat-help');
+  if (!el) return;
+  const n = faqCatState[key].sel.length;
+  el.classList.toggle('warn', !!warn);
+  el.textContent = warn || (n
+    ? `เลือกแล้ว ${n} หมวด (สูงสุด ${faqMaxCats}) · กดที่หมวดอีกครั้งเพื่อเอาออก`
+    : `ไม่เลือกหมวด = ระบบจัดหมวดให้อัตโนมัติจากคำในคำถาม · เลือกได้สูงสุด ${faqMaxCats} หมวด`);
+}
+
+function renderFaqCatPicker(key) {
+  const box = document.getElementById(key + '-cat-picker');
+  if (!box) return;
+  const st = faqCatState[key];
   const names = faqCategories.map(c => c.name);
-  if (keep && keep !== FAQ_CAT_AUTO && keep !== FAQ_CAT_NEW && !names.includes(keep)) names.push(keep);
-  sel.innerHTML = `<option value="${FAQ_CAT_AUTO}">จัดหมวดอัตโนมัติ</option>`
-    + names.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('')
-    + `<option value="${FAQ_CAT_NEW}">+ เพิ่มหมวดใหม่...</option>`;
-  sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : FAQ_CAT_AUTO;
+  [...st.extra, ...st.sel].forEach(n => { if (!names.includes(n)) names.push(n); });
+  box.innerHTML = names.map((n, i) => {
+    const on = st.sel.includes(n);
+    const [bg, fg] = faqCatColors(n);
+    const style = on ? `background:${bg};color:${fg};border-color:${fg};` : '';
+    return `<button type="button" class="faq-cat-chip${on ? ' selected' : ''}" style="${style}" aria-pressed="${on}" data-i="${i}">${escHtml(n)}</button>`;
+  }).join('') + `<button type="button" class="faq-cat-chip add" onclick="openNewFaqCat('${key}')">+ เพิ่มหมวดใหม่</button>`;
+  // ผูกชื่อหมวดผ่าน closure แทนการต่อสตริงใน onclick เพื่อกันชื่อหมวดที่มีเครื่องหมายคำพูด
+  box.querySelectorAll('.faq-cat-chip[data-i]').forEach(b => {
+    const name = names[+b.dataset.i];
+    b.addEventListener('click', () => toggleFaqCat(key, name));
+  });
+  setFaqCatHelp(key);
 }
 
-function onFaqCatChange(selectId, inputId) {
-  const isNew = document.getElementById(selectId).value === FAQ_CAT_NEW;
-  const inp = document.getElementById(inputId);
-  inp.style.display = isNew ? '' : 'none';
-  if (isNew) inp.focus(); else inp.value = '';
-}
-
-// ค่าหมวดที่จะส่งให้เซิร์ฟเวอร์ ('' = ให้เซิร์ฟเวอร์จัดหมวดเอง) / null = เลือกเพิ่มหมวดใหม่แต่ไม่ได้พิมพ์ชื่อ
-function readFaqCat(selectId, inputId) {
-  const v = document.getElementById(selectId).value;
-  if (v === FAQ_CAT_AUTO) return '';
-  if (v === FAQ_CAT_NEW) {
-    const name = document.getElementById(inputId).value.trim();
-    return name || null;
+function toggleFaqCat(key, name) {
+  const st = faqCatState[key];
+  if (st.sel.includes(name)) {
+    st.sel = st.sel.filter(n => n !== name);
+  } else {
+    if (st.sel.length >= faqMaxCats) { setFaqCatHelp(key, `เลือกได้สูงสุด ${faqMaxCats} หมวด กรุณาเอาหมวดอื่นออกก่อน`); return; }
+    st.sel.push(name);
   }
-  return v;
+  renderFaqCatPicker(key);
 }
 
-function renderFaqFilter() {
+function openNewFaqCat(key) {
+  document.getElementById(key + '-cat-new-row').style.display = '';
+  document.getElementById(key + '-cat-new').focus();
+}
+
+function closeNewFaqCat(key) {
+  document.getElementById(key + '-cat-new-row').style.display = 'none';
+  document.getElementById(key + '-cat-new').value = '';
+  setFaqCatHelp(key);
+}
+
+// เพิ่มชื่อหมวดใหม่จากช่องพิมพ์ แล้วเลือกให้ทันที / คืนค่า false ถ้าเพิ่มไม่ได้
+function addNewFaqCat(key) {
+  const inp = document.getElementById(key + '-cat-new');
+  const name = inp.value.replace(/\s+/g, ' ').trim().slice(0, 100);
+  const st = faqCatState[key];
+  if (!name) { setFaqCatHelp(key, 'กรุณาพิมพ์ชื่อหมวดใหม่'); inp.focus(); return false; }
+  if (!st.sel.includes(name) && st.sel.length >= faqMaxCats) { setFaqCatHelp(key, `เลือกได้สูงสุด ${faqMaxCats} หมวด กรุณาเอาหมวดอื่นออกก่อน`); return false; }
+  if (!faqCategories.some(c => c.name === name) && !st.extra.includes(name)) st.extra.push(name);
+  if (!st.sel.includes(name)) st.sel.push(name);
+  closeNewFaqCat(key);
+  renderFaqCatPicker(key);
+  return true;
+}
+
+function resetFaqCatPicker(key, selected) {
+  faqCatState[key] = { sel: [...(selected || [])], extra: [] };
+  const row = document.getElementById(key + '-cat-new-row');
+  if (row) { row.style.display = 'none'; document.getElementById(key + '-cat-new').value = ''; }
+  renderFaqCatPicker(key);
+}
+
+// หมวดที่จะส่งให้เซิร์ฟเวอร์ ([] = จัดหมวดอัตโนมัติ) / null = พิมพ์ชื่อหมวดใหม่ค้างไว้แต่เพิ่มไม่ได้
+function readFaqCats(key) {
+  const inp = document.getElementById(key + '-cat-new');
+  if (inp && inp.value.trim() && !addNewFaqCat(key)) return null;
+  return [...faqCatState[key].sel];
+}
+
+function renderFaqFilter(total) {
   const sel = document.getElementById('faq-filter-cat');
-  const total = faqCategories.reduce((s, c) => s + c.count, 0);
   sel.innerHTML = `<option value="">ทุกหมวดหมู่ (${total})</option>`
     + faqCategories.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.name)} (${c.count})</option>`).join('');
   sel.value = faqFilterCat;
@@ -2471,11 +2562,12 @@ function filterFAQByCategory() {
 }
 
 function faqCatBadge(name) {
-  const idx = faqCategories.findIndex(c => c.name === name);
-  const palette = [['#eff6ff','#1d4ed8'],['#fef3c7','#b45309'],['#ecfdf5','#047857'],['#fdf2f8','#be185d'],
-                   ['#f5f3ff','#6d28d9'],['#ecfeff','#0e7490'],['#fff7ed','#c2410c'],['#f3f4f6','#4b5563']];
-  const [bg, fg] = palette[(idx < 0 ? palette.length - 1 : idx) % palette.length];
+  const [bg, fg] = faqCatColors(name);
   return `<span style="display:inline-block;padding:3px 10px;border-radius:99px;font-size:.75rem;font-weight:600;background:${bg};color:${fg};white-space:nowrap;">${escHtml(name)}</span>`;
+}
+
+function faqCatBadges(cats) {
+  return `<div class="faq-cat-badges">${(cats || []).map(faqCatBadge).join('')}</div>`;
 }
 
 async function loadFAQ(page = 1) {
@@ -2485,11 +2577,14 @@ async function loadFAQ(page = 1) {
   const r = await fetch(`/api/admin/faq?page=${page}${qs}`);
   const d = await r.json();
   faqCategories = d.categories || [];
-  renderFaqFilter();
-  fillFaqCatSelect('faq-cat');
-  fillFaqCatSelect('convert-faq-cat');
+  if (d.max_categories) faqMaxCats = d.max_categories;
+  renderFaqFilter(d.faq_count != null ? d.faq_count : d.total);
+  renderFaqCatPicker('faq');
+  renderFaqCatPicker('convert');
   document.getElementById('faq-total').textContent = d.total;
   const tbody = document.getElementById('faq-table');
+  faqItemsById = {};
+  d.items.forEach(f => { faqItemsById[f.id] = f; });
   if (!d.items.length) {
     tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#9ca3af;padding:20px;">${faqFilterCat || faqSearchKw ? 'ไม่พบ FAQ ที่ตรงกับเงื่อนไข' : 'ยังไม่มีข้อมูล FAQ'}</td></tr>`;
   } else {
@@ -2498,9 +2593,9 @@ async function loadFAQ(page = 1) {
         <td style="color:#9ca3af">${(page-1)*20+i+1}</td>
         <td style="font-weight:500">${escHtml(f.question.length>80 ? f.question.slice(0,80)+'...' : f.question)}</td>
         <td style="color:#6b7280">${escHtml(f.answer.length>100 ? f.answer.slice(0,100)+'...' : f.answer)}</td>
-        <td>${faqCatBadge(f.category)}</td>
+        <td>${faqCatBadges(f.categories || [f.category])}</td>
         <td>
-          <button class="btn" style="padding:5px 10px;background:#dbeafe;color:#2563eb;font-size:.78rem;margin-right:4px" onclick="editFAQ(${f.id}, ${escHtml(JSON.stringify(f.question))}, ${escHtml(JSON.stringify(f.answer))}, ${escHtml(JSON.stringify(f.category))})">
+          <button class="btn" style="padding:5px 10px;background:#dbeafe;color:#2563eb;font-size:.78rem;margin-right:4px" onclick="editFAQ(${f.id})">
             <i class="fas fa-edit"></i> แก้ไข
           </button>
           <button class="btn btn-danger" style="padding:5px 10px;font-size:.78rem;" onclick="deleteFAQ(${f.id})">
@@ -2527,12 +2622,13 @@ function escHtml(s) {
 }
 function escapeHtml(s) { return escHtml(s); }
 
-function editFAQ(id, q, a, cat) {
+function editFAQ(id) {
+  const f = faqItemsById[id];
+  if (!f) return;
   document.getElementById('faq-edit-id').value = id;
-  document.getElementById('faq-q').value = q;
-  document.getElementById('faq-a').value = a;
-  fillFaqCatSelect('faq-cat', cat || FAQ_CAT_AUTO);
-  onFaqCatChange('faq-cat', 'faq-cat-new');
+  document.getElementById('faq-q').value = f.question;
+  document.getElementById('faq-a').value = f.answer;
+  resetFaqCatPicker('faq', f.categories || [f.category]);
   document.getElementById('faq-form-title').textContent = 'แก้ไข FAQ #' + id;
   document.getElementById('faq-q').focus();
   window.scrollTo({top: 0, behavior: 'smooth'});
@@ -2542,8 +2638,7 @@ function resetFAQForm() {
   document.getElementById('faq-edit-id').value = '';
   document.getElementById('faq-q').value = '';
   document.getElementById('faq-a').value = '';
-  fillFaqCatSelect('faq-cat', FAQ_CAT_AUTO);
-  onFaqCatChange('faq-cat', 'faq-cat-new');
+  resetFaqCatPicker('faq', []);
   document.getElementById('faq-form-title').textContent = 'เพิ่ม FAQ ใหม่';
   document.getElementById('faq-msg').textContent = '';
 }
@@ -2552,13 +2647,13 @@ async function saveFAQ() {
   const id = document.getElementById('faq-edit-id').value;
   const q  = document.getElementById('faq-q').value.trim();
   const a  = document.getElementById('faq-a').value.trim();
-  const cat = readFaqCat('faq-cat', 'faq-cat-new');
   const msgEl = document.getElementById('faq-msg');
   if (!q || !a) { msgEl.style.color='#dc2626'; msgEl.textContent='กรุณาใส่ทั้งคำถามและคำตอบ'; return; }
-  if (cat === null) { msgEl.style.color='#dc2626'; msgEl.textContent='กรุณาพิมพ์ชื่อหมวดใหม่'; return; }
+  const cats = readFaqCats('faq');
+  if (cats === null) return;   // ข้อความเตือนแสดงใต้ปุ่มหมวดแล้ว
   const url    = id ? `/api/admin/faq/${id}` : '/api/admin/faq';
   const method = id ? 'PUT' : 'POST';
-  const r = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify({question:q, answer:a, category:cat}) });
+  const r = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify({question:q, answer:a, categories:cats}) });
   if (r.ok) {
     msgEl.style.color='#16a34a';
     msgEl.textContent = id ? 'แก้ไขสำเร็จ' : 'เพิ่มสำเร็จ';
@@ -3857,12 +3952,17 @@ setInterval(loadStats, 60000); // refresh ทุก 1 นาที
       </div>
       <div style="margin-bottom:14px;">
         <label style="font-size:0.85rem;font-weight:700;color:#1e293b;display:block;margin-bottom:6px;">
-          หมวดหมู่:
+          หมวดหมู่: <span style="font-weight:400;color:#6b7280;font-size:.78rem;">(เลือกได้หลายหมวด)</span>
         </label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <select id="convert-faq-cat" onchange="onFaqCatChange('convert-faq-cat','convert-faq-cat-new')" style="flex:1;min-width:200px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.9rem;font-family:inherit;background:#fff;"></select>
-          <input type="text" id="convert-faq-cat-new" maxlength="100" placeholder="ชื่อหมวดใหม่..." style="display:none;flex:1;min-width:200px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.9rem;box-sizing:border-box;">
+        <div id="convert-cat-picker" class="faq-cat-picker"></div>
+        <div id="convert-cat-new-row" class="faq-cat-new-row" style="display:none;">
+          <input id="convert-cat-new" type="text" maxlength="100" placeholder="ชื่อหมวดใหม่..." onkeydown="if(event.key==='Enter'){event.preventDefault();addNewFaqCat('convert');}">
+          <div class="faq-cat-new-btns">
+            <button type="button" class="btn btn-primary" onclick="addNewFaqCat('convert')">เพิ่ม</button>
+            <button type="button" class="btn" style="background:#f3f4f6;color:#374151;" onclick="closeNewFaqCat('convert')">ยกเลิก</button>
+          </div>
         </div>
+        <div id="convert-cat-help" class="faq-cat-help"></div>
       </div>
       <div id="convert-faq-msg" style="display:none;padding:10px 14px;border-radius:8px;font-size:0.85rem;margin-bottom:12px;"></div>
     </div>
@@ -3885,16 +3985,16 @@ async function openConvertFaqModal(q, a) {
   document.getElementById('convert-faq-answer').value = a || '';
   const msgEl = document.getElementById('convert-faq-msg');
   if (msgEl) msgEl.style.display = 'none';
-  fillFaqCatSelect('convert-faq-cat', FAQ_CAT_AUTO);
-  onFaqCatChange('convert-faq-cat', 'convert-faq-cat-new');
+  resetFaqCatPicker('convert', []);
   document.getElementById('convert-faq-modal').classList.add('open');
   // เปิดจากหน้าประวัติแชตโดยยังไม่เคยเปิดหน้า FAQ: โหลดรายชื่อหมวดก่อน
   if (!faqCategories.length) {
     try {
       const d = await (await fetch('/api/admin/faq?page=1')).json();
       faqCategories = d.categories || [];
-      fillFaqCatSelect('convert-faq-cat', FAQ_CAT_AUTO);
-    } catch (e) { /* ใช้ "จัดหมวดอัตโนมัติ" ได้อยู่ */ }
+      if (d.max_categories) faqMaxCats = d.max_categories;
+      renderFaqCatPicker('convert');
+    } catch (e) { /* ไม่เลือกหมวด = จัดหมวดอัตโนมัติ ใช้ได้อยู่ */ }
   }
 }
 
@@ -3919,11 +4019,8 @@ async function submitConvertFaq() {
     alert('กรุณากรอกทั้งคำถามและคำตอบ');
     return;
   }
-  const cat = readFaqCat('convert-faq-cat', 'convert-faq-cat-new');
-  if (cat === null) {
-    alert('กรุณาพิมพ์ชื่อหมวดใหม่');
-    return;
-  }
+  const cats = readFaqCats('convert');
+  if (cats === null) return;   // ข้อความเตือนแสดงใต้ปุ่มหมวดแล้ว
 
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
@@ -3932,7 +4029,7 @@ async function submitConvertFaq() {
     const res = await fetch('/api/admin/faq', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, answer: a, category: cat })
+      body: JSON.stringify({ question: q, answer: a, categories: cats })
     });
     const data = await res.json();
     if (res.ok) {
