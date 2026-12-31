@@ -7,6 +7,7 @@ python-dotenv
 requests
 beautifulsoup4
 PyPDF2
+python-docx
 psycopg2-binary
 psycopg[binary]
 openpyxl
